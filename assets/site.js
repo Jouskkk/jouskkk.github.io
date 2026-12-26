@@ -69,7 +69,12 @@
     const id=button.dataset.item;
     pre.textContent=$('#bib-'+id).content.textContent;
     copyLabel.textContent=initial;
-    $('#save-ref').href='assets/'+id+'.bib';
+    const save=$('#save-ref');
+    save.download=id+'.bib';
+    // Local files have opaque origins in some browsers. Use the embedded citation offline.
+    save.href=location.protocol==='file:'
+      ?'data:application/x-bibtex;charset=utf-8,'+encodeURIComponent(pre.textContent+'\n')
+      :'assets/'+save.download;
     ref.showModal();document.documentElement.classList.add('modal-open');
   }));
   ref.querySelector('[data-close]').addEventListener('click',()=>ref.close());
