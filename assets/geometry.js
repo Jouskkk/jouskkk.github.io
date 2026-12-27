@@ -1,14 +1,14 @@
-/* One lazy import for the cover and the scientific illustration.
-   PyMOL mesh of PDB 2X7J, chain A. Positions are in 1/128 angstroms. */
+/* PDB 2X7J A. The cover and the detail view share each mesh download.
+   PyMOL ribbon first, then the outer ChimeraX SES. Both use 1/128 Å coordinates. */
 window.menDGeometry = (() => {
   'use strict';
-  let pending;
-  async function unpack(encoded){
+  const pending=new Map();
+  async function unpack(encoded,shell){
     const compressed = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
     const data = await new Response(stream).arrayBuffer();
     const [nv,count] = new Uint32Array(data,0,2);
-    if (nv!==50138 || count!==278220 || data.byteLength!==8+nv*10+count*2) throw Error('Invalid 2X7J mesh');
+    if (nv!==(shell?53904:50138) || count!==(shell?323460:278220) || data.byteLength!==8+nv*10+count*2) throw Error('Invalid 2X7J mesh');
     const pos = new Int16Array(nv*3), rgba = new Uint8Array(nv*4);
     const delta = new Int16Array(data,8,nv*3);
     const colors = new Uint8Array(data,8+nv*6,nv*4);
@@ -21,18 +21,31 @@ window.menDGeometry = (() => {
       let val=0;
       for(let i=0;i<nv;i++)rgba[4*i+k]=(val+=colors[k*nv+i]);
     }
-    for(let i=1;i<count;i++)indices[i]+=indices[i-1];
+    if(shell){
+      // Each triangle stores the step in its first index and two relative offsets.
+      let start=0;
+      for(let i=0;i<count;i+=3){
+        start+=indices[i];
+        indices[i]=start;indices[i+1]+=start;indices[i+2]+=start;
+      }
+    }else for(let i=1;i<count;i++)indices[i]+=indices[i-1];
     return {pos,rgba,indices};
   }
-  return function(){
-    if (!pending) pending=new Promise((resolve,reject)=>{
+  return function(shell=false){
+    if(pending.has(shell))return pending.get(shell);
+    const key=shell?'showMenDSurface':'showMenD';
+    const task=new Promise((resolve,reject)=>{
       if(!window.DecompressionStream)throw Error('DecompressionStream unavailable');
       const script=document.createElement('script');
-      window.showMenD = text => {delete window.showMenD; resolve(unpack(text))};
-      script.src='assets/mend.js';
-      script.onerror=()=>{delete window.showMenD; reject(Error('2X7J unavailable'))};
+      window[key]=text=>{delete window[key];resolve(unpack(text,shell))};
+      script.src=shell?'assets/menD-surface.js':'assets/mend.js';
+      if(shell)script.fetchPriority='low';
+      script.onload=script.onerror=()=>{
+        if(window[key]){delete window[key];reject(Error('2X7J mesh unavailable'))}
+      };
       document.head.appendChild(script);
     });
-    return pending;
+    pending.set(shell,task);
+    return task;
   };
 })();

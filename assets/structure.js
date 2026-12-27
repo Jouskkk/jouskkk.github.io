@@ -19,7 +19,7 @@
   let ready=false,playing=false,visible=false,started=false;
   let frame=0,last=0,drag=null,zoom=1,ratio=1;
   let rotation=identity(),opener=null,gl=null;
-  let ribbon,dots,picked=null,shown=-1;
+  let ribbon,dots,surface,picked=null,shown=-1;
   const backdrop=document.querySelector('.macro');
   let orbit=0,manual=false,scrollFrame=0;
 
@@ -46,6 +46,7 @@
   }`;
   const fragment=`#version 300 es
   precision highp float;
+  ${view?.color||''}
   ${view?.ribbon||''}
   in vec3 N;
   in vec3 v;
@@ -62,11 +63,11 @@
     float edge=pow(max(0.,dot(n,normalize(vec3(.82,.25,.51)))),3.);
     float bottom=pow(max(0.,dot(n,normalize(vec3(-.25,-.85,.35)))),3.);
     float tint=smoothstep(-29.,34.,v.x-v.y);
-    vec3 coat=mix(vec3(.31,.33,1.),vec3(.12,.82,1.),tint);
-    vec3 pearl=mix(vec3(.69,.76,1.),vec3(.72,1.,1.),tint);
-    vec3 color=coat*(.13+.73*soft*soft+.22*bottom)+vec3(.38,.21,1.)*bottom*.5;
-    color+=pearl*(spec*.94+edge*.59+.51*rim);
-    color*=mix(.26,1.47,depth)*(.22+.78*occ);
+    vec3 coat=silk(tint*.62+.28*soft);
+    vec3 pearl=mix(tones[2],tones[5],.78);
+    vec3 color=coat*(.18+.7*soft*soft+.35*bottom)+tones[0]*.25;
+    color+=pearl*(spec*.7+edge*.43+.65*rim)+tones[3]*.21*bottom;
+    color*=mix(.3,1.29,depth)*(.17+.83*occ);
     frag=vec4(trace(pow(max(color,vec3(0.)),vec3(.78))),1.);
   }`;
   function compile(type,source) {
@@ -93,16 +94,31 @@
     gl.bindVertexArray(vao);
     const u={};
     for(const key of ['rotation','scale','turns','reveal','pixelScale'])u[key]=gl.getUniformLocation(program,key);
+    u.tones=gl.getUniformLocation(program,'tones[0]');
     return {program,vao,u,count};
   }
-  function load({pos,rgba,indices}){
-    ribbon=pass(vertex,fragment,indices.length);
+  function meshBuffers({pos,rgba,indices}){
     buffer(gl.ARRAY_BUFFER,pos);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0,3,gl.SHORT,false,0,0);
     buffer(gl.ARRAY_BUFFER,rgba);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1,3,gl.BYTE,true,4,0);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2,1,gl.UNSIGNED_BYTE,true,4,3);
     buffer(gl.ELEMENT_ARRAY_BUFFER,indices);
+  }
+  async function loadSurface(owner){
+    try{
+      const mesh=await window.menDGeometry(true);
+      if(!ready||ribbon!==owner||gl.isContextLost())return;
+      const layer=pass(view.surfaceVertex(true),view.surfaceFragment(true),mesh.indices.length);
+      meshBuffers(mesh);gl.bindVertexArray(null);
+      surface=layer;shown=-1;
+      draw();
+    }catch(error){console.warn('MenD · detail surface unavailable',error)}
+  }
+  function load(mesh){
+    shown=-1;surface=null;
+    ribbon=pass(vertex,fragment,mesh.indices.length);
+    meshBuffers(mesh);
     const data=view.atomData();
     dots=pass(view.atomVertex(true),view.atomFragment(true),data.length/8);
     buffer(gl.ARRAY_BUFFER,data);
@@ -115,12 +131,15 @@
     if(!ready)return;
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const scale=zoom/(48*Math.max(1,ratio));
-    const amount=picked??view.progress;
+    const amount=Math.min(picked??view.progress,surface?2:1);
     if(shown!==amount){
+      const active=Math.round(amount);
+      const next=(active+1)%(surface?3:2);
       shown=amount;
-      const atomic=shown>=.5;
-      host.classList.toggle('atoms',atomic);
-      const title=atomic?(zh?'查看丝带模型':'Show ribbon'):(zh?'查看原子模型':'Show atoms');
+      host.classList.toggle('atoms',active===1);
+      host.classList.toggle('surface',active===2);
+      host.dataset.next=['ribbon','atoms','surface'][next];
+      const title=(zh?['查看丝带模型','查看原子模型','查看分子表面']:['Show ribbon','Show atoms','Show molecular surface'])[next];
       swap.title=title;swap.setAttribute('aria-label',title);
     }
     function bind({program,vao,u}){
@@ -129,22 +148,28 @@
       gl.uniform3f(u.turns,2.7+.18*orbit,.5+.62*orbit,.6+.12*orbit);
       gl.uniformMatrix3fv(u.rotation,false,rotation);
       gl.uniform1f(u.reveal,amount);
+      gl.uniform3fv(u.tones,view.tones);
       if(u.pixelScale)gl.uniform1f(u.pixelScale,canvas.width*scale*.5);
     }
     if(amount<1){bind(ribbon);gl.drawElements(gl.TRIANGLES,ribbon.count,gl.UNSIGNED_SHORT,0)}
-    if(amount>0){bind(dots);gl.drawArrays(gl.POINTS,0,dots.count)}
+    if(amount>1){
+      bind(surface);gl.enable(gl.CULL_FACE);
+      gl.drawElements(gl.TRIANGLES,surface.count,gl.UNSIGNED_SHORT,0);
+      gl.disable(gl.CULL_FACE);
+    }
+    if(amount>0&&amount<2){bind(dots);gl.drawArrays(gl.POINTS,0,dots.count)}
   }
-  // Stop following the page as soon as the reader takes over the detail view.
+  // After a drag, keep the chosen angle but let the surface follow the page.
   function followPage(){
     scrollFrame=0;
-    if(!ready||!visible||manual||playing||dialog.open||document.hidden||
+    if(!ready||!visible||playing||dialog.open||document.hidden||
        reduced.matches||backdrop.classList.contains('stopped'))return;
     const rect=canvas.getBoundingClientRect();
-    const next=Math.max(-1,Math.min(1,(innerHeight-rect.top-rect.bottom)/(innerHeight+rect.height)));
+    const next=manual?orbit:Math.max(-1,Math.min(1,(innerHeight-rect.top-rect.bottom)/(innerHeight+rect.height)));
     if(Math.abs(orbit-next)>.0001 || (picked===null && shown!==view.progress)){orbit=next;draw()}
   }
   function scroll(){
-    if(visible && !manual && !scrollFrame)scrollFrame=requestAnimationFrame(followPage);
+    if(visible && !scrollFrame)scrollFrame=requestAnimationFrame(followPage);
   }
   window.addEventListener('scroll',scroll,{passive:true});
   function size(){
@@ -214,6 +239,7 @@
       ready=true;stillOnly=false;
       host.classList.add('live');
       canvas.tabIndex=0;size();update();scroll();
+      loadSurface(ribbon);
     }catch(error){console.warn('Showing the still image of MenD',error);fallback()}
   }
   function start(){
@@ -247,7 +273,8 @@
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()});
   canvas.addEventListener('webglcontextrestored',prepare);
   swap.addEventListener('click',()=>{
-    picked=shown>=.5?0:1;
+    const next=(Math.round(shown)+1)%(surface?3:2);
+    picked=next===view.progress?null:next;
     draw();
   });
   play.addEventListener('click',()=>{manual=true;playing=!playing;update()});
@@ -276,9 +303,15 @@
   new ResizeObserver(size).observe(canvas);
   new IntersectionObserver(([entry])=>{
     visible=entry.isIntersecting;
-    if(visible){start();scroll()}
+    if(visible){start();scroll();if(ready)draw()}
     update();
   }).observe(host);
+  window.addEventListener('mend-view',()=>{
+    // A local preview ends when it meets the scroll state or the reader leaves the model.
+    if(!dialog.open && (!visible || picked===view.progress))picked=null;
+    scroll();
+  });
+  window.addEventListener('mend-color',()=>{if(visible)draw()});
   document.addEventListener('visibilitychange',update);
   reduced.addEventListener('change',()=>{if(reduced.matches)stop()});
 })();

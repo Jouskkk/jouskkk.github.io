@@ -5,7 +5,7 @@ body{background:var(--night)}
 header::after{
  content:"";position:absolute;inset:auto 0 0;height:1px;pointer-events:none;
  transform-origin:left;transform:scaleX(var(--read,0));
- background:linear-gradient(90deg,#8877ff66,#4e8dfd,#66dcff);box-shadow:0 0 9px #56c6ff88
+ background:linear-gradient(90deg,var(--tone1,#47609b),var(--tone2,#4e8dfd),var(--ice));box-shadow:0 0 9px var(--tone1,#56c6ff88)
 }
 .skip{color:#08152e}
 .stage-frame .scene.linked{position:fixed;pointer-events:none}
@@ -28,14 +28,14 @@ header::after{
 .section,footer{position:relative;z-index:1;border-color:var(--rule)}
 .section:not(#publications)::before{
  content:"";position:absolute;top:-1px;left:0;width:110px;height:1px;
- background:linear-gradient(90deg,#81e2ff,transparent)
+ background:linear-gradient(90deg,var(--ice),transparent)
 }
 .section-mark{
  display:flex;align-items:center;gap:13px;color:var(--ice);
  font:480 clamp(12px,.94vw,15px)/1.25 var(--mono);letter-spacing:.055em;
  margin-bottom:clamp(23px,2vw,38px)
 }
-.section-mark::after{content:"";width:clamp(54px,5vw,98px);height:1px;background:linear-gradient(90deg,#96dcff9c,#96dcff18)}
+.section-mark::after{content:"";width:clamp(54px,5vw,98px);height:1px;background:linear-gradient(90deg,var(--ice),transparent);opacity:.56}
 .section :is(h2,h3,.invitation p:first-child){color:var(--lead)}
 .section :is(.ink,.caption),footer a{color:#bce5ff}
 .section :is(.ink,.caption):hover,footer a:hover{color:var(--ice)}
@@ -106,7 +106,7 @@ footer .top{color:var(--ice)}
  .switches h2,.switches h2:lang(en){font-size:clamp(26px,2.65vw,47px);line-height:1.18}
  .switches h2:lang(en){font-size:clamp(24px,2.42vw,43px)}
  .switches a{padding:.225em 0 .225em .55em;position:relative}
- .switches a[aria-current]::before{content:"";position:absolute;width:2px;background:var(--ice);left:-1px;top:13%;bottom:13%;box-shadow:0 0 12px #5dd7ff91}
+ .switches a[aria-current]::before{content:"";position:absolute;width:2px;background:var(--ice);left:-1px;top:13%;bottom:13%;box-shadow:0 0 12px var(--tone2,#5dd7ff91)}
  .all-bib{margin-top:clamp(21px,2.2vw,41px);margin-left:1.3em}
  .paper,.patent{grid-template-columns:auto minmax(0,1fr);column-gap:1.05em}
  .paper,.patent{padding-block:clamp(27px,2.55vw,45px)}
@@ -182,7 +182,8 @@ footer .top{color:var(--ice)}
 .object{mix-blend-mode:normal}
 .object::before{
  content:"";position:absolute;inset:2.5%;border-radius:50%;pointer-events:none;
- background:radial-gradient(ellipse at 53% 49%,#2153933d,transparent 71%)
+ background:radial-gradient(ellipse at 53% 49%,#2153933d,transparent 71%);
+ background:radial-gradient(ellipse at 53% 49%,color-mix(in srgb,var(--tone1,#215393) 28%,transparent),transparent 71%)
 }
 .controls{border-top:1px solid var(--rule);padding-top:8px}
 .viewer-buttons button,[data-close]{border-radius:50%}

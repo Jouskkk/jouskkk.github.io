@@ -216,30 +216,123 @@ html[lang=en] .lead{line-height:1.66;letter-spacing:0}
  .js header,.shortcuts a,.descend .ic{transition:none}
 }
 
-/* The bead follows the same progress value as the two WebGL passes. */
+/* Two tracks share a single position along ribbon, atoms and surface. */
 .macro .representations button::before{display:none}
 .macro .representations .view-track{
- position:relative;flex:none;height:1px;width:clamp(25px,3vw,60px);pointer-events:none;
- background:linear-gradient(90deg,#80e8ff 0% calc(100% * var(--fraction,0)),#a5bdde56 calc(100% * var(--fraction,0)))
+ --amount:var(--fraction,0);position:relative;flex:none;height:1px;width:clamp(20px,2.3vw,46px);
+ background:linear-gradient(90deg,var(--ice) 0% calc(100% * var(--amount)),#a5bdde56 calc(100% * var(--amount)));
+ pointer-events:none
 }
+.macro .view-track.second{--amount:var(--skin,0)}
 .view-track::after{
- content:"";position:absolute;top:50%;left:calc(100% * var(--fraction,0));
- width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%);background:#a9efff;
- box-shadow:0 0 9px 1px #36cbffb8
+ content:"";position:absolute;top:50%;left:calc(100% * var(--amount));
+ width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%);background:var(--ice);
+ box-shadow:0 0 9px 1px var(--tone2)
 }
+.macro:not(.enclosing) .second::after,.macro.enclosing .first::after{display:none}
 .macro .representations button[aria-pressed=mixed]{color:#e5efff}
-.macro .representations button{transition:color .17s}
-.stage-frame .representations{gap:2px}
-.viewer:not(.live) [data-detail-look],.viewer.atoms .to-atoms,.viewer:not(.atoms) .to-ribbon{display:none}
-@media(max-width:800px){
- .stage-frame .representations{gap:0}
- .macro .representations .view-track{width:24px}
-}
-@media(max-width:396px){
+.macro .representations button{transition:color .17s;padding-inline:9px}
+.macro .representations button:disabled{opacity:.58;cursor:progress}
+.without-surface :is(.second,[data-look=surface]){display:none}
+.stage-frame .representations{gap:1px}
+.macro .elements span::before{background:var(--tone5)}
+.macro .elements span:nth-child(2)::before{background:var(--tone1)}
+.macro .elements span:nth-child(3)::before{background:var(--tone3)}
+.macro .elements span:nth-child(4)::before{background:var(--tone4)}
+.viewer:not(.live) [data-detail-look],.viewer:not([data-next=atoms]) .to-atoms,.viewer:not([data-next=ribbon]) .to-ribbon,.viewer:not([data-next=surface]) .to-surface{display:none}
+@media(max-width:1000px){
+ .macro .representations button{padding-inline:6px}
  .macro .representations .view-track{width:18px}
- .stage-frame .representations button{padding-inline:6px}
+}
+@media(max-width:940px){.descend{display:none}}
+@media(max-width:800px){
+ .macro .representations .view-track{width:15px}
+ .stage-frame .representations{gap:0}
+}
+@media(max-width:479px){
+ .stage-frame .representations button{padding-inline:5px;font-size:12px}
+ .stage-frame .representations .view-track{width:12px}
+ .stage-frame .stage-actions::before{margin-inline:3px}
+}
+@media(max-width:379px){
+ .stage-frame .representations button{padding-inline:4px}
+ .stage-frame .representations .view-track{width:10px}
+ .stage-frame .stage-actions button{width:31px}
+ .inscription .focus-link{gap:.3em}
 }
 @media(max-width:355px){
- .macro .representations .view-track{width:13px}
- .stage-frame .representations button{padding-inline:5px}
+ .stage-frame .view-track::after{width:4px;height:4px}
+ .stage-frame .representations .view-track{width:8px}
+ .focus-link .ic{display:none}
+ .stage-frame .stage-actions::before{margin-inline:2px}
+ .stage-frame .representations button{padding-inline:3px}
+ html[lang=en] .stage-frame .representations button{font-size:11.5px;letter-spacing:-.025em}
 }
+/* Keep room for the longer English representation names on narrow rails. */
+@media(max-width:679px){
+ html[lang=en] .inscription .caption{display:none}
+}
+@media(max-width:449px){
+ html[lang=en] .focus-link .ic:last-child{display:none}
+ html[lang=en] .focus-link{font-size:13px;gap:5px}
+}
+@media(max-width:413px){
+ html[lang=en] .stage-frame .stage-actions button{width:33px}
+ html[lang=en] .stage-frame .representations button{padding-inline:4px}
+}
+@media(max-width:379px){
+ html[lang=en] .focus-link .ic{display:none}
+ html[lang=en] .stage-frame .stage-actions button{width:31px}
+}
+@media(max-width:465px){
+ #stage-full .specimen i{display:none}
+ #stage-full .representations{gap:0}
+ #stage-full .representations button{padding-inline:5px}
+}
+@supports (color:color-mix(in srgb,#fff,#000)){
+ :root[data-finish]{
+  --backlit:color-mix(in srgb,var(--tone1) 44%,#070a18);
+  --horizon:color-mix(in srgb,var(--tone0) 41%,#030610)
+ }
+ [data-finish] .stage-frame .scene{
+  background:
+   radial-gradient(ellipse 24% 52% at 94% 58%,color-mix(in srgb,var(--tone2) 11%,transparent),transparent),
+   radial-gradient(ellipse 41% 50% at 56% 90%,color-mix(in srgb,var(--tone1) 17%,transparent),transparent),
+   radial-gradient(ellipse 52% 88% at 72% 46%,var(--backlit),var(--horizon) 48%,#040611 98%)
+ }
+ [data-finish] #stage-full .macro{
+  background:radial-gradient(ellipse 57% 89% at 52% 47%,var(--backlit),var(--horizon) 62%,#06080e)
+ }
+ @media(max-width:479px),(orientation:portrait){
+  [data-finish] .stage-frame .scene{background:radial-gradient(ellipse 75% 55% at 60% 24%,var(--backlit),var(--horizon) 48%,#030610 89%)}
+ }
+}
+/* A small material sample at the reading toolbar. */
+:root[data-finish]{--ice:var(--tone3);--rim:var(--tone2)}
+.finish{position:relative;margin-right:clamp(7px,1vw,20px)}
+.finish [data-colors]{display:grid;place-items:center;width:42px;height:44px;border-radius:50%}
+.finish [data-colors] span,.finishes i{
+ width:19px;height:19px;border-radius:50%;
+ display:block;background:radial-gradient(ellipse at 34% 24%,#fff 0%,var(--sample1,var(--tone3)) 23%,var(--sample2,var(--tone1)) 66%,#080d21 88%);
+ box-shadow:inset 0 0 0 1px #f5feff4f,0 0 0 3px #061022,0 0 0 4px #c2deff3d
+}
+.finish [data-colors]:is(:hover,[aria-expanded=true]) span{box-shadow:0 0 0 3px #061022,0 0 0 4px var(--ice),0 0 14px var(--rim)}
+.finishes{
+ position:absolute;right:0;top:calc(100% + 6px);z-index:3;
+ min-width:164px;padding:6px;color:#f2f6ff;border:1px solid #d7e8ff30;
+ border-radius:15px;background:#090f20f7;box-shadow:0 16px 44px #0007
+}
+.finishes button{
+ display:grid;align-items:center;grid-template-columns:21px 1fr 16px;gap:11px;
+ min-height:44px;width:100%;border-radius:10px;padding:0 11px;font-size:14px;text-align:left
+}
+.finishes button:is([aria-pressed=true],:hover){background:#a3c9fb12}
+.finishes i{width:16px;height:16px;box-shadow:inset 0 0 0 1px #e9fcff42}
+.finishes svg{width:16px;fill:none;stroke:var(--ice);stroke-width:1.5;visibility:hidden}
+.finishes [aria-pressed=true] svg{visibility:visible}
+.finishes [data-finish=tide] i{--sample1:#60ffdb;--sample2:#20569e}
+.finishes [data-finish=dusk] i{--sample1:#ffbef4;--sample2:#5742a3}
+.finishes [data-finish=bronze] i{--sample1:#ffde96;--sample2:#a44948}
+@media(max-width:920px){.finish{margin-right:0}}
+@media(max-width:800px){.finish{margin-right:-10px}.finishes{right:-52px}}
+@media(max-height:290px){.finishes{max-height:62vh;overflow-y:auto}}

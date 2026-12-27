@@ -1,5 +1,5 @@
-/* PDB 2X7J A. Shared material for both cameras. Only visibility and
-   illustrative sphere radii change. Positions always come from the same chain. */
+/* MenD 2X7J A. Shared cameras, palettes and transitions in molecular coordinates.
+   The mesh and atom positions are fixed. The phase range is ribbon 0, atoms 1, surface 2. */
 window.menDView=(()=>{
   'use strict';
   let bytes=null;
@@ -7,30 +7,85 @@ window.menDView=(()=>{
     if(bytes)return bytes;
     const raw=Uint8Array.from(atob(window.menDAtoms),c=>c.charCodeAt(0));
     if(raw.length!==4507*8)throw Error('Invalid atom view');
+    // Bake soft shadows once into the upper bits of the material attribute.
+    // The low two bits keep the element, xyz stays unchanged.
+    const exposure=atob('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');
+    const data=new Int16Array(raw.buffer);
+    if(exposure.length*4!==data.length)throw Error('Invalid display lighting');
+    for(let i=0;i<exposure.length;i++)data[i*4+3]+=exposure.charCodeAt(i)*4;
     return bytes=raw;
   }
 
-  // Evaluate a softly curved wave in the molecule's frame so that a change
-  // of viewing angle cannot bring a different set of atoms into the wave.
+  // Colors are selected for a display. They do not encode charge or activity.
+  // Dark reflected light, body, light, edge, accent, and pearl.
+  const finishes={
+    tide:['101d4a','20569e','37c1db','60ffdb','ffd299','e0f5ff'],
+    dusk:['211b52','5742a3','ab96f8','ffbef4','ffa785','fff1ee'],
+    bronze:['351c40','a44948','ef9865','ffde96','97efed','fff3d6']
+  };
+  const control=document.querySelector('.finish');
+  const toggle=control.querySelector('[data-colors]');
+  const panel=control.querySelector('.finishes');
+  const options=Array.from(panel.querySelectorAll('[data-finish]'));
+  let tones;
+  function choose(value,save){
+    const id=Object.hasOwn(finishes,value)?value:'tide';
+    const colors=finishes[id];
+    tones=new Float32Array(colors.flatMap(color=>color.match(/../g).map(hex=>parseInt(hex,16)/255)));
+    const page=document.documentElement;
+    page.dataset.finish=id;
+    for(const [key,hex] of colors.entries())page.style.setProperty('--tone'+key,'#'+hex);
+    for(const button of options)button.setAttribute('aria-pressed',String(id===button.dataset.finish));
+    const title=panel.getAttribute('aria-label')+' · '+options.find(b=>b.dataset.finish===id).textContent.trim();
+    toggle.title=title;toggle.setAttribute('aria-label',title);
+    if(save){
+      try{localStorage.setItem('mend-finish',id)}catch{}
+      window.dispatchEvent(new Event('mend-color'));
+    }
+  }
+  let saved;
+  try{saved=localStorage.getItem('mend-finish')}catch{}
+  choose(saved,false);
+  function show(open){
+    panel.hidden=!open;
+    toggle.setAttribute('aria-expanded',String(open));
+  }
+  toggle.addEventListener('click',()=>show(panel.hidden));
+  for(const button of options)button.addEventListener('click',()=>{
+    choose(button.dataset.finish,true);show(false);toggle.focus({preventScroll:true});
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!panel.hidden){show(false);toggle.focus({preventScroll:true})}
+  });
+  document.addEventListener('click',event=>{if(!panel.hidden&&!control.contains(event.target))show(false)});
+  control.addEventListener('focusout',e=>{if(e.relatedTarget&&!control.contains(e.relatedTarget))show(false)});
+  window.addEventListener('scroll',()=>{if(!panel.hidden)show(false)},{passive:true});
+  const color=`
+  uniform vec3 tones[6];
+  vec3 silk(float t){
+    return mix(tones[1],tones[2],smoothstep(.05,.93,t));
+  }`;
   const field=`
   uniform float reveal;
   float front(vec3 q){
     float lane=dot(q,vec3(.40,.82,-.37));
     lane+=1.62*sin(dot(q,vec3(.14,-.12,.20)))+.98*sin(dot(q,vec3(-.24,.19,.16)));
-    float arrival=clamp(.465-lane*.0132,.102,.91);
-    return reveal-arrival;
+    return reveal-clamp(.465-lane*.0132,.102,.91);
+  }
+  float skin(vec3 q){
+    float p=dot(q,vec3(-.23,-.92,-.32));
+    p+=1.72*sin(dot(q,vec3(.165,.14,-.18)))+.86*sin(dot(q,vec3(-.18,.13,.22)));
+    return reveal-1.-clamp(.50-p*.0125,.078,.923);
   }`;
-
   const ribbon=`
   in float phase;
-  vec3 trace(vec3 color){
-    float d=phase-.034;
-    float ice=exp(-abs(d)*139.);
-    float haze=exp(-abs(d)*33.);
-    return color+vec3(.51,.96,1.)*ice+vec3(.025,.45,.73)*haze;
+  vec3 trace(vec3 base){
+    float d=abs(phase-.034);
+    float rim=exp(-d*147.);
+    float haze=exp(-d*37.);
+    return base+mix(tones[3],tones[5],.58)*rim*.83+tones[3]*haze*.44;
   }`;
 
-  // Orthographic detail and perspective background use identical object coordinates.
   const turns=`
   uniform vec3 turns;
   uniform mat3 rotation;
@@ -49,29 +104,37 @@ window.menDView=(()=>{
   uniform float pixelScale;
   ${field}
   flat out float kind;
+  flat out float lightness;
   out vec3 position;
   out float radius;
   out float growth;
+  out float boundary;
   void main(){
     vec3 local=atom.xyz/128.-vec3(2.,-1.,2.);
     vec3 v=${detail?'viewBasis()':'basis'}*local;
     float f=front(local)+.009*sin(dot(local,vec3(1.8,-2.1,1.6)));
     growth=smoothstep(-.092,.076,f);
-    kind=atom.w;
+    boundary=skin(local);
+    kind=mod(atom.w,4.);
+    lightness=.37+.77*smoothstep(.035,.81,floor(atom.w*.25)/255.);
     position=v;
-    radius=(kind<.5?.91:(kind<1.5?.84:(kind<2.5?.81:1.02)))*growth;
+    float blending=1.-smoothstep(.022,.074,boundary);
+    radius=(kind<.5?.96:(kind<1.5?.88:(kind<2.5?.86:1.07)))*growth*blending;
     float w=${detail?'1.':'1.-v.z/225.'};
     gl_PointSize=max(1.,2.*pixelScale*radius/w);
     gl_Position=vec4(${detail?'v.xy*scale':'v.xy*fit-centre*w'},-v.z/80.,w);
-    if(growth<.012)gl_Position=vec4(0.,0.,2.,1.);
+    if(radius<.012)gl_Position=vec4(0.,0.,2.,1.);
   }`;
   const atomFragment=detail=>`#version 300 es
   precision highp float;
   in vec3 position;
   in float radius;
   in float growth;
+  in float boundary;
   flat in float kind;
+  flat in float lightness;
   ${detail?'const vec2 lens=vec2(0.);':'uniform vec2 lens;'}
+  ${color}
   out vec4 frag;
   void main(){
     vec2 st=gl_PointCoord*2.-1.;
@@ -80,27 +143,92 @@ window.menDView=(()=>{
     if(rr>1.)discard;
     float z=sqrt(max(0.,1.-rr));
     vec3 n=vec3(st,z);
-    vec3 up=normalize(vec3(-.51+.28*lens.x,.75+.20*lens.y,1.12));
-    vec3 halfWay=normalize(up+vec3(0.,0.,1.));
-    float bright=max(0.,dot(up,n));
-    float gloss=pow(max(0.,dot(halfWay,n)),43.);
+    vec3 key=normalize(vec3(-.68+.36*lens.x,.94+.24*lens.y,.92));
+    float soft=clamp(.34+.66*dot(n,key),0.,1.);
+    float gloss=pow(max(0.,dot(n,normalize(key+vec3(0.,0.,1.)))),30.);
+    float along=smoothstep(-31.,28.,position.x-position.y*.37);
+    float depth=smoothstep(-25.,29.,position.z);
     float edge=pow(1.-z,2.);
-    float frontLight=smoothstep(-29.,27.,position.z);
-    float tint=smoothstep(-24.,23.,position.x-.47*position.y);
-    vec3 pearl=mix(vec3(.62,.66,.94),vec3(.64,.872,1.),tint);
-    vec3 material=kind<.5?pearl:kind<1.5?vec3(.08,.34,1.):kind<2.5?vec3(1.,.238,.18):vec3(1.,.73,.06);
-    vec3 rim=mix(vec3(.4,.20,.99),vec3(.02,.815,1.),tint);
-    float bounce=pow(max(0.,dot(n,vec3(.71,-.64,.27))),6.);
-    float strip=pow(max(0.,dot(n,vec3(.84,.48,.19))),5.);
-    vec3 color=material*(.14+.78*bright*bright)+.74*gloss;
-    color+=rim*(.33*bounce+.14*edge+.41*strip)+.035*material;
-    color*=${detail?'(.405+.76*frontLight)':'(.245+.90*frontLight)'};
+    vec3 carbon=mix(tones[2],tones[5],.57+.21*along);
+    vec3 pigment=kind<.5?carbon:kind<1.5?tones[1]:kind<2.5?tones[3]:tones[4];
+    float fill=pow(max(0.,dot(n,vec3(.61,-.74,.21))),4.);
+    float strip=pow(max(0.,dot(n,vec3(.79,.58,.17))),5.);
+    vec3 light=pigment*(.14+.79*soft*soft)+.34*gloss*tones[5];
+    light+=mix(tones[1],tones[2],along)*(.45*fill+.24*edge+.28*strip)+.065*tones[0];
+    light*=(${detail?'.34':'.225'}+.88*depth)*lightness;
     float d=position.z+z*radius;
     gl_FragDepth=.5-d/${detail?'160.':'(160.*(1.-d/225.))'};
-    float glow=1.-smoothstep(.13,.97,growth);
-    vec3 spark=mix(vec3(.065,.40,.94),vec3(.72,1.,1.),z*z);
-    color=mix(color,spark,glow*(.55+.45*frontLight))+glow*(1.-glow)*vec3(.04,.52,.75);
-    frag=vec4(color,1.);
+    float flash=1.-smoothstep(.13,.96,growth);
+    vec3 spark=mix(tones[1],tones[5],z*z);
+    light=mix(light,spark,flash*(.52+.48*depth))+flash*(1.-flash)*tones[3]*.7;
+    light+=exp(-abs(boundary)*49.)*tones[3]*(.27+.48*depth);
+    frag=vec4(light,1.);
   }`;
-  return {atomData,field,ribbon,turns,atomVertex,atomFragment,progress:0};
+
+  // The surface pass uses the same camera transform as dots and ribbon.
+  const surfaceVertex=detail=>`#version 300 es
+  precision highp float;
+  layout(location=0) in vec3 point;
+  layout(location=1) in vec3 normal;
+  layout(location=2) in float ao;
+  ${detail?turns+'uniform vec2 scale;':'uniform mat3 basis; uniform vec2 fit; uniform vec2 centre;'}
+  ${field}
+  out vec3 position;
+  out vec3 normalView;
+  out float accessibility;
+  out float edge;
+  out float tone;
+  void main(){
+    vec3 q=point/128.-vec3(2.,-1.,2.);
+    mat3 frame=${detail?'viewBasis()':'basis'};
+    vec3 v=frame*q;
+    normalView=frame*normal;
+    position=v;
+    accessibility=ao;
+    edge=skin(q);
+    tone=smoothstep(-24.,29.,dot(q,vec3(.39,.67,-.38)));
+    float w=${detail?'1.':'1.-v.z/225.'};
+    gl_Position=vec4(${detail?'v.xy*scale':'v.xy*fit-centre*w'},-v.z/80.,w);
+  }`;
+  const surfaceFragment=detail=>`#version 300 es
+  precision highp float;
+  in vec3 position;
+  in vec3 normalView;
+  in float accessibility;
+  in float edge;
+  in float tone;
+  ${detail?'const vec2 lens=vec2(0.);':'uniform vec2 lens;'}
+  ${color}
+  out vec4 frag;
+  void main(){
+    if(edge<0.)discard;
+    vec3 n=normalize(normalView);
+    vec3 v=${detail?'vec3(0.,0.,1.)':'normalize(vec3(-position.xy,225.-position.z))'};
+    vec3 key=normalize(vec3(-.53+.27*lens.x,.87+.24*lens.y,.74));
+    float lit=clamp(dot(n,key)*.63+.37,0.,1.);
+    float shine=pow(max(0.,dot(n,normalize(key+v))),21.);
+    float rim=pow(1.-clamp(dot(n,v),0.,1.),2.45);
+    float fill=pow(max(0.,dot(n,vec3(.84,.38,-.25))),3.);
+    float bounce=pow(max(0.,dot(n,vec3(.16,-.89,.45))),3.);
+    float depth=smoothstep(-30.,27.,position.z);
+    float ao=clamp(accessibility,0.,1.);
+    float shape=.05+.95*ao;
+    float orient=smoothstep(-33.,32.,position.y+.57*position.x);
+    float hue=clamp(.92*orient+.59*tone-.34,0.,1.);
+    vec3 material=mix(tones[1],tones[3],.78*hue);
+    vec3 glazed=mix(material,tones[5],.35*lit*ao+.08*ao*ao);
+    vec3 diffuse=glazed*(.28+.79*lit*lit);
+    vec3 studio=tones[5]*shine*.29+tones[3]*(.67*fill+.17*bounce);
+    vec3 light=(diffuse+studio)*shape+tones[0]*(.40-.24*ao);
+    light+=mix(tones[2],tones[5],tone)*rim*(.11+.31*ao);
+    light*=${detail?'(.43+.66*depth)':'(.30+.69*depth)'};
+    float band=1.-smoothstep(.0,.061,edge);
+    float line=1.-smoothstep(.001,.009,edge);
+    vec3 border=mix(tones[3],tones[5],.18+.82*line);
+    light=mix(light,tones[2],band*.30);
+    light+=border*(.39*band+.82*line)*(.59+.54*depth);
+    frag=vec4(light,1.);
+  }`;
+  return {atomData,field,ribbon,turns,atomVertex,atomFragment,surfaceVertex,surfaceFragment,
+    color,get tones(){return tones},control,progress:0};
 })();
