@@ -7,6 +7,21 @@ header::after{
  transform-origin:left;transform:scaleX(var(--read,0));
  background:linear-gradient(90deg,var(--tone1,#47609b),var(--tone2,#4e8dfd),var(--ice));box-shadow:0 0 9px var(--tone1,#56c6ff88)
 }
+.menu-shade{display:none}
+@media(max-width:800px){
+ .js header.open .menu-shade{
+  display:block;position:fixed;inset:var(--head) 0 0;z-index:-1;
+  width:100%;height:calc(100vh - var(--head));height:calc(100dvh - var(--head));
+  background:linear-gradient(#01061588,#010513bf);
+  -webkit-backdrop-filter:blur(2.5px);backdrop-filter:blur(2.5px);
+  transition:opacity .2s ease-out
+ }
+ .js header.open nav{
+  max-height:calc(100vh - var(--head));max-height:calc(100dvh - var(--head));
+  overflow-y:auto;overscroll-behavior:contain
+ }
+ @starting-style{.js header.open .menu-shade{opacity:0}}
+}
 .skip{color:#08152e}
 .stage-frame .scene.linked{position:fixed;pointer-events:none}
 .stage-frame .scene.linked:not(.past) .protein{pointer-events:auto}

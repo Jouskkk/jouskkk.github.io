@@ -15,7 +15,11 @@
     if(e.key==='Escape'&&header.classList.contains('open')){changeMenu(false);menu.focus()}
   });
   document.addEventListener('click',e=>{if(!menu.contains(e.target))changeMenu(false)});
-  header.addEventListener('focusout',e=>{if(!header.contains(e.relatedTarget))changeMenu(false)});
+  // WebKit can blur a link with no new focus target before dispatching
+  // its click. Leave those taps to the click handler above.
+  header.addEventListener('focusout',e=>{
+    if(e.relatedTarget && !header.contains(e.relatedTarget))changeMenu(false);
+  });
   matchMedia('(max-width:800px)').addEventListener('change',()=>changeMenu(false));
   // Move focus inside an open mobile menu, including when using a keyboard.
   menu.addEventListener('click',()=>{
