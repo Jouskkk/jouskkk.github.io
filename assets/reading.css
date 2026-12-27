@@ -62,7 +62,7 @@ header::after{
 .topics h3,.invitation p:first-child{font-weight:515;line-height:1.38}
 .timeline h3{font-weight:520}
 .timeline article{position:relative}
-.timeline p span{color:#8293b1}
+.timeline p span{color:var(--mist)}
 .invitation .actions{gap:1.45em;align-items:center}
 .invitation .actions a{border:0;min-height:44px}
 .invitation .actions a:first-child{

@@ -96,7 +96,6 @@ html[lang=en] .lead{line-height:1.66;letter-spacing:0}
 .stage-frame .representations{gap:8px}
 .stage-frame .stage-actions{gap:2px}
 .stage-frame .stage-actions::before{content:"";height:1.32em;width:1px;margin:0 1.1em 0 .96em;background:#b1c1d154}
-.macro .representations button[aria-pressed=true]::before{background:#78e3ff;box-shadow:0 0 12px #47cefc80}
 .stage-frame .elements{bottom:calc(100% + 10px);left:auto;right:9px;gap:1em;background:#071122c9;padding:6px 10px;border-radius:4px}
 .stage-frame .protein:focus-visible{outline-offset:-6px}
 @media(min-width:801px) and (max-width:1100px){
@@ -215,4 +214,32 @@ html[lang=en] .lead{line-height:1.66;letter-spacing:0}
 }
 @media(prefers-reduced-motion:reduce){
  .js header,.shortcuts a,.descend .ic{transition:none}
+}
+
+/* The bead follows the same progress value as the two WebGL passes. */
+.macro .representations button::before{display:none}
+.macro .representations .view-track{
+ position:relative;flex:none;height:1px;width:clamp(25px,3vw,60px);pointer-events:none;
+ background:linear-gradient(90deg,#80e8ff 0% calc(100% * var(--fraction,0)),#a5bdde56 calc(100% * var(--fraction,0)))
+}
+.view-track::after{
+ content:"";position:absolute;top:50%;left:calc(100% * var(--fraction,0));
+ width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%);background:#a9efff;
+ box-shadow:0 0 9px 1px #36cbffb8
+}
+.macro .representations button[aria-pressed=mixed]{color:#e5efff}
+.macro .representations button{transition:color .17s}
+.stage-frame .representations{gap:2px}
+.viewer:not(.live) [data-detail-look],.viewer.atoms .to-atoms,.viewer:not(.atoms) .to-ribbon{display:none}
+@media(max-width:800px){
+ .stage-frame .representations{gap:0}
+ .macro .representations .view-track{width:24px}
+}
+@media(max-width:396px){
+ .macro .representations .view-track{width:18px}
+ .stage-frame .representations button{padding-inline:6px}
+}
+@media(max-width:355px){
+ .macro .representations .view-track{width:13px}
+ .stage-frame .representations button{padding-inline:5px}
 }

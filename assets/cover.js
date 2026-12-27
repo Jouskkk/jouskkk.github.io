@@ -1,6 +1,8 @@
 /* Real-time MenD cover. Mouse and touch change the camera, never the coordinates. */
 (() => {
   'use strict';
+  const view=window.menDView;
+  if(!view)return;
   const frame=document.querySelector('.stage-frame');
   const stage=frame.querySelector('.macro');
   const canvas=stage.querySelector('.protein');
@@ -15,6 +17,7 @@
   const home=stage.querySelector('[data-home]');
   const fitting=stage.querySelector('[data-fit]');
   const looks=Array.from(stage.querySelectorAll('[data-look]'));
+  const mode=stage.querySelector('.representations');
   const near=stage.querySelector('[data-near="in"]');
   const far=stage.querySelector('[data-near="out"]');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -90,11 +93,14 @@ uniform mat3 basis;
 uniform vec2 fit;
 uniform vec2 centre;
 out vec3 position;
+out float phase;
+${view.field}
 ${fast?lightModel+'out vec3 shaded;':'out vec3 N; out vec3 surface; out float occlusion;'}
 void main(){
   vec3 local=point/128. - vec3(2.,-1.,2.);
   vec3 v=basis*local;
   position=v;
+  phase=front(local);
   ${fast?'shaded=illuminate(basis*normal,local,v,ao);':'N=basis*normal; surface=local; occlusion=ao;'}
   float w=1.-v.z/225.;
   gl_Position=vec4(v.xy*fit-centre*w,-v.z/80.,w);
@@ -102,7 +108,7 @@ void main(){
   const fragment=fast=>`#version 300 es
 precision highp float;
 in vec3 position;
-uniform float cut;
+${view.ribbon}
 out vec4 frag;
 ${fast?'in vec3 shaded;':lightModel+'in vec3 N; in vec3 surface; in float occlusion;'}
 float grain(vec2 p){
@@ -111,60 +117,9 @@ float grain(vec2 p){
  return fract((p3.x+p3.y)*p3.z)-.5;
 }
 void main(){
- float border=position.x-.18*position.y-cut;
- if(border<0.)discard;
+ if(phase>.034)discard;
  vec3 color=${fast?'shaded':'illuminate(N,surface,position,occlusion)'};
- color+=vec3(.18,.84,1.15)*exp(-border*1.1);
- frag=vec4(color+.014*grain(gl_FragCoord.xy),1.);
-}`;
-  const atomVertex=`#version 300 es
-precision highp float;
-layout(location=0) in vec4 atom;
-uniform mat3 basis;
-uniform vec2 fit;
-uniform vec2 centre;
-uniform float pixelScale;
-flat out float kind;
-out vec3 position;
-out float radius;
-void main(){
- vec3 v=basis*(atom.xyz/128.-vec3(2.,-1.,2.));
- kind=atom.w;
- position=v;
- radius=kind<.5?.91:(kind<1.5?.84:(kind<2.5?.81:1.02));
- float w=1.-v.z/225.;
- gl_PointSize=2.*pixelScale*radius/w;
- gl_Position=vec4(v.xy*fit-centre*w,-v.z/80.,w);
-}`;
-  const atomFragment=`#version 300 es
-precision highp float;
-in vec3 position;
-in float radius;
-flat in float kind;
-uniform vec2 lens;
-uniform float cut;
-out vec4 frag;
-void main(){
- vec2 st=gl_PointCoord*2.-1.;
- st.y*=-1.;
- float rr=dot(st,st);
- float border=cut-position.x+.18*position.y;
- if(rr>1. || border<=0.)discard;
- float z=sqrt(max(0.,1.-rr));
- vec3 n=vec3(st,z);
- vec3 up=normalize(vec3(-.51+.28*lens.x,.75+.20*lens.y,1.12));
- vec3 halfWay=normalize(up+vec3(0.,0.,1.));
- float bright=max(0.,dot(up,n));
- float gloss=pow(max(0.,dot(halfWay,n)),31.);
- float edge=pow(1.-z,2.);
- float front=smoothstep(-27.,25.,position.z);
- vec3 material=kind<.5?vec3(.76,.83,.96):kind<1.5?vec3(.085,.35,1.):kind<2.5?vec3(1.,.24,.105):vec3(1.,.74,.05);
- vec3 color=material*(.16+.77*bright)+.58*gloss+edge*vec3(.03,.27,.76);
- color*=.2+.88*front;
- float d=position.z+z*radius;
- gl_FragDepth=.5-d/(160.*(1.-d/225.));
- color+=vec3(.19,.76,1.)*exp(-.92*border);
- frag=vec4(color,1.);
+ frag=vec4(trace(color)+.014*grain(gl_FragCoord.xy),1.);
 }`;
 
   // Soft background lights with parallax. Independent of the protein's atom data.
@@ -212,13 +167,17 @@ uniform vec2 fit;
 uniform vec2 centre;
 uniform float pixelScale;
 out vec4 shade;
+${view.field}
 void main(){
- vec3 v=basis*(atom.xyz/128.-vec3(2.,-1.,2.));
+ vec3 local=atom.xyz/128.-vec3(2.,-1.,2.);
+ vec3 v=basis*local;
+ float band=1.-smoothstep(.012,.113,abs(front(local)+.012));
  float w=1.-v.z/225.;
  gl_Position=vec4(v.xy*fit-centre*w,.97*w,w);
  gl_PointSize=min(220.,pixelScale*13./w);
  vec3 light=mix(vec3(.22,.15,1.),vec3(.035,.76,1.),smoothstep(-20.,20.,v.x-v.y));
- shade=vec4(light,.041+.113*smoothstep(-15.,22.,v.z));
+ float facing=smoothstep(-15.,22.,v.z);
+ shade=vec4(mix(light,vec3(.04,.64,1.),band),.041+.113*facing+.28*band*facing);
 }`;
   const auraFragment=`#version 300 es
 precision highp float;
@@ -245,7 +204,7 @@ void main(){
     const vao=shared||gl.createVertexArray();
     gl.bindVertexArray(vao);
     const u={};
-    for(const name of ['fit','centre','basis','lens','cut','pixelScale'])u[name]=gl.getUniformLocation(p,name);
+    for(const name of ['fit','centre','basis','lens','reveal','pixelScale'])u[name]=gl.getUniformLocation(p,name);
     return {p,vao,u};
   }
   function data(target,array){
@@ -265,9 +224,8 @@ void main(){
     if(economy)quick=program(vertex(true),fragment(true),ribbon.vao);
     hull=window.menDBounds;
     if(!hull || hull.length<3)throw Error('Missing frame');
-    const bytes=Uint8Array.from(atob(window.menDAtoms),c=>c.charCodeAt(0));
-    if(bytes.length!==4507*8)throw Error('Invalid atom view');
-    dots=program(atomVertex,atomFragment);
+    const bytes=view.atomData();
+    dots=program(view.atomVertex(false),view.atomFragment(false));
     data(gl.ARRAY_BUFFER,bytes);attribute(0,4,gl.SHORT,false,8,0);
     dots.count=bytes.length/8;
     aura=program(auraVertex,auraFragment);
@@ -315,8 +273,14 @@ void main(){
       (1-smooth(route.detailOut-h*.57,route.detailOut-h*.02,y));
     const shade=smooth(0,Math.min(pub*.48,h*.45),y);
     const past=y>=pub-1;
+    const moved=y!==camera.page;
     camera.page=y;
     if(!stopped){
+      // The first section is the scroll range. No animation clock or accumulated
+      // wheel deltas here: reverse, direct anchors and restored pages use the same pose.
+      const t=clamp(y/Math.max(1,pub-1),0,1);
+      const reveal=t+(mobile ? .15 : -.19)*t*(1-t);
+      if(moved||pagePhase!==reveal)followPage(reveal);
       camera.mix=smooth(pub*.15,pub,y);
       camera.angle=1.17*opening+.84*reading+.88*middle+.74*close;
       camera.tilt=-.38*opening+.48*reading-.28*middle+.22*close;
@@ -376,7 +340,7 @@ void main(){
       dx=mix(dx,camera.x,camera.mix);
       dy=mix(dy,camera.y,camera.mix);
     }
-    const cut=122*(sweep*sweep*(3-2*sweep)-.5);
+    const amount=view.progress;
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     function bind(layer){
       const {p,vao,u}=layer;
@@ -385,7 +349,7 @@ void main(){
       gl.uniform2f(u.fit,2*s/w,2*s/h);
       gl.uniform2f(u.centre,s*(x0+x1)/w-dx,s*(y0+y1)/h-dy);
       gl.uniform2f(u.lens,clamp(lampX,-1,1),clamp(-lampY,-1,1));
-      gl.uniform1f(u.cut,cut);
+      if(u.reveal)gl.uniform1f(u.reveal,amount);
       if(u.pixelScale)gl.uniform1f(u.pixelScale,s);
     }
     if(!full.open){
@@ -400,8 +364,8 @@ void main(){
       gl.disable(gl.BLEND);
       gl.enable(gl.DEPTH_TEST);
     }
-    if(sweep<1){bind(light?quick:ribbon);gl.drawElements(gl.TRIANGLES,ribbon.count,gl.UNSIGNED_SHORT,0)}
-    if(sweep>0){bind(dots);gl.drawArrays(gl.POINTS,0,dots.count)}
+    if(amount<1){bind(light?quick:ribbon);gl.drawElements(gl.TRIANGLES,ribbon.count,gl.UNSIGNED_SHORT,0)}
+    if(amount>0){bind(dots);gl.drawArrays(gl.POINTS,0,dots.count)}
   }
 
   let available=false,starting=false,job=0,stamp=0,cssH=1,cssW=1;
@@ -409,6 +373,31 @@ void main(){
   let stopped=reduced.matches,drag=null,moved=false,tracked=false,changed=false;
   let zoom=1,zoomGoal=1,sweep=0,look=0,elapsed=0,originX=0,originY=0;
   let offsetX=0,offsetY=0,goalX=0,goalY=0,basis=identity,returnFocus=null;
+  let pagePhase=-1,choice=null,lastMode=null;
+  function display(value){
+    if(view.progress!==value){
+      view.progress=value;
+      mode.style.setProperty('--fraction',value.toFixed(5));
+    }
+    const selected=look===0?'ribbon':look===1?'atoms':'mixed';
+    if(lastMode===selected)return;
+    lastMode=selected;
+    stage.classList.toggle('atomic',selected==='atoms');
+    for(const el of looks)el.setAttribute('aria-pressed',selected==='mixed'?'mixed':String(el.dataset.look===selected));
+  }
+  function followPage(value){
+    const at=choice?.at;
+    pagePhase=value;
+    // A button sets a new point on the same path. It stays put in the chosen
+    // direction, and releases at the other end of this pass.
+    if(choice && value!==at && (value===0 || value===1))choice=null;
+    if(choice){
+      if(choice.atoms)value=value>=at?1:value/at;
+      else value=value<=at?0:(value-at)/(1-at);
+    }
+    look=sweep=value;
+    display(value);
+  }
   function initial(){
     return rotate(identity,.35,1.30,-.68);
   }
@@ -471,7 +460,10 @@ void main(){
       lampX=settle(lampX,goalX);lampY=settle(lampY,goalY);
     }
     zoom=reduced.matches?zoomGoal:settle(zoom,zoomGoal);
-    sweep=reduced.matches?look:sweep+clamp(look-sweep,-dt/560,dt/560);
+    if(sweep!==look){
+      sweep=reduced.matches?look:sweep+clamp(look-sweep,-dt/560,dt/560);
+      display(sweep);
+    }
     const active=idleMove || (!stopped&&!drag&&(lampX!==goalX||lampY!==goalY)) || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep;
     const moving=active || movingPage || Boolean(drag || pinchStart);
     if(economy && light!==moving)resolution(moving);
@@ -482,16 +474,17 @@ void main(){
   function label(el,value){el.title=value;el.setAttribute('aria-label',value)}
   function sync(){
     stage.classList.toggle('stopped',stopped);
-    stage.classList.toggle('atomic',look===1);
-    label(idle,stopped?text('开启鼠标跟随、滚动转动和缓慢转动','Resume pointer, scroll and idle motion'):text('暂停鼠标跟随、滚动转动和缓慢转动','Pause pointer, scroll and idle motion'));
+    display(sweep);
+    label(idle,stopped?text('开启鼠标跟随、滚动切换和自动转动','Resume pointer, scroll and idle motion'):text('暂停鼠标跟随、滚动切换和自动转动','Pause pointer, scroll and idle motion'));
     label(fitting,full.open?text('退出大图','Exit expanded view'):text('展开三维模型','Expand 3D view'));
     near.disabled=zoomGoal>=2.75;far.disabled=zoomGoal<=.75;
-    for(const el of looks)el.setAttribute('aria-pressed',String((el.dataset.look==='atoms')===Boolean(look)));
     schedule();
   }
   function toggle(){
     if(!stopped)freeze();
-    stopped=!stopped;locate();
+    stopped=!stopped;
+    if(!stopped)pagePhase=-1;
+    locate();
     elapsed=0;originX=originY=0;
     sync();
   }
@@ -509,6 +502,7 @@ void main(){
   far.addEventListener('click',()=>magnify(-.25));
   for(const el of looks)el.addEventListener('click',()=>{
     look=Number(el.dataset.look==='atoms');
+    choice={at:Math.max(0,pagePhase),atoms:look===1};
     sync();
   });
 
