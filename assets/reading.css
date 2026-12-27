@@ -220,6 +220,28 @@ footer .top{color:var(--ice)}
 .charge-key:hover .ic{transform:scale(1.16)}
 .charge-key:hover{color:var(--ice)}
 .journey:not(:has(.with-potential)) .charge-key{visibility:hidden}
+/* The cloud is drawn behind the page. Keep its controls in the normal tab
+   order and let the browser own vertical swipes and pinch zoom. */
+.journey #contact{touch-action:pan-y pinch-zoom}
+.cloud-control{
+ position:absolute;display:grid;place-items:center;left:0;bottom:clamp(18px,3.5svh,50px);
+ width:44px;height:44px;border-radius:50%;color:#d9f4ff;isolation:isolate
+}
+.cloud-control::before{
+ content:"";position:absolute;inset:4px;z-index:-1;border-radius:50%;
+ border:1px solid #a2d4ee75;background:#050e20df
+}
+.cloud-control .ic{width:15px;height:15px;grid-area:1/1}
+.cloud-control:not(.paused) .ic:last-child,.cloud-control.paused .ic:first-child{display:none}
+.cloud-control.paused .ic:last-child{margin-left:2px}
+.cloud-control:is(:hover,:focus-visible){color:var(--ice)}
+.cloud-control:is(:hover,:focus-visible)::before{border-color:currentColor;background:#0a1b33}
+@media(min-width:801px){
+ .journey #contact .left{position:static;isolation:auto}
+}
+@media(max-width:800px){
+ .cloud-control{bottom:auto;left:auto;right:0;top:50%;transform:translateY(-50%)}
+}
 .esp-detail{margin-top:14px}
 @media(min-width:801px){
  .journey #about{
@@ -279,6 +301,43 @@ footer .top{color:var(--ice)}
 }
 @media(max-width:640px){
  .journey #contact{min-height:calc(100svh - var(--head) - 117px);padding-top:clamp(115px,32svh,380px)}
+}
+@media(max-width:640px) and (max-height:715px){
+ .journey #contact{min-height:calc(100svh - var(--head) - 89px);padding-block:125px 20px}
+ .journey #contact .left{margin-bottom:12px}
+ .journey #contact h2{font-size:30px}
+ .journey #contact p:first-child{font-size:17px;line-height:1.3}
+ .journey #contact .actions{gap:4px 15px;margin-top:10px;font-size:14px}
+ .journey #contact p.account{margin-top:8px;font-size:13px;line-height:1.4}
+ .journey+footer{padding-block:9px 14px;font-size:12px}
+ .journey+footer::before{bottom:0;background:linear-gradient(transparent,#030610e0 32px)}
+}
+/* Short landscape windows need room for the orbit beside the text. */
+@media(min-width:520px) and (max-height:550px) and (orientation:landscape){
+ .journey #contact{
+  display:grid;grid-template-columns:36% minmax(0,1fr);align-content:center;
+  min-height:calc(100svh - var(--head) - 58px);gap:10px 0;padding:14px 0
+ }
+ .journey #contact .left,.journey #contact .invitation{grid-column:2}
+ .journey #contact .left{position:static;isolation:auto;margin:0}
+ .journey #contact .left::before,.journey #contact .invitation::before,.journey #contact .section-mark{display:none}
+ .journey #contact::after{
+  content:"";position:absolute;z-index:-1;inset:0 -4vw 0 23%;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#040917eb 17%,#050916cc)
+ }
+ .journey #contact h2{font-size:clamp(25px,4.2vw,36px)}
+ .journey #contact p:first-child{font-size:clamp(15px,2.2vw,19px);line-height:1.32}
+ .journey #contact .actions{gap:4px 14px;margin-top:9px;font-size:13px}
+ .journey #contact .actions a:first-child{font-size:13px;padding:.55em 1em}
+ .journey #contact p.account{margin-top:8px;font-size:12px;line-height:1.4}
+ .cloud-control{inset:auto auto 10px 0;transform:none}
+ .journey+footer{display:flex;min-height:58px;padding-block:0;font-size:12px;gap:8px}
+ .journey+footer::before{bottom:0;background:linear-gradient(transparent,#030610e0 32px)}
+}
+@media(min-width:520px) and (max-width:630px) and (max-height:550px) and (orientation:landscape){
+ .journey #contact{grid-template-columns:34% minmax(0,1fr)}
+ .journey #contact .actions{gap:6px;font-size:12px;letter-spacing:-.018em}
+ .journey #contact .actions a:first-child{font-size:12px;padding-inline:.72em;gap:.44em}
 }
 @media(max-width:390px){
  .charge-key{gap:2px 12px}

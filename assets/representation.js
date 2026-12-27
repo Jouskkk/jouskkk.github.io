@@ -165,8 +165,8 @@ window.menDView=(()=>{
     frag=vec4(light,1.);
   }`;
 
-  // Both passes sample the same object-space front. No frame counter or random
-  // state is used: any scroll position resolves to exactly one configuration.
+  // Both passes sample the same object-space front. The orbit and the pointer
+  // only affect released particles, never the progress of the surface front.
   const transport=`
   float wave(vec3 q){
     return 2.7*sin(dot(q,vec3(.11,.18,-.17)))+1.5*sin(dot(q,vec3(-.25,.09,.26)));
@@ -190,6 +190,11 @@ window.menDView=(()=>{
   layout(location=1) in vec3 normal;
   layout(location=2) in float ao;
   layout(location=3) in float potential;
+  layout(location=4) in vec4 spring;
+  uniform vec4 orbit; // orbital phase, elapsed seconds, brush radius, contact
+  uniform vec2 halfScreen;
+  uniform vec4 brush; // previous and current pointer in centred CSS pixels
+  out vec4 response;
   uniform mat3 basis;
   uniform vec2 fit;
   uniform vec2 centre;
@@ -212,7 +217,34 @@ window.menDView=(()=>{
     v^=v>>16;
     return vec3(v)/4294967296.;
   }
+  // A critically damped spring per point, integrated over the elapsed time.
+  // Its rest position moves with the disk. Keeping velocity in spring-time
+  // units gives a quick push and a much slower, continuous release.
+  vec4 displace(vec2 rest,vec3 seed,float depth){
+    vec2 target=vec2(0.);
+    float pressure=0.;
+    if(orbit.w>0.){
+      vec2 path=brush.zw-brush.xy;
+      vec2 delta=rest-brush.xy;
+      float along=clamp(dot(delta,path)/max(dot(path,path),.01),0.,1.);
+      delta-=path*along;
+      float reach=orbit.z*(.69+.30*seed.y+.18*depth);
+      pressure=1.-smoothstep(.0,reach,length(delta));
+      // Preserve a particle's side of the wake as the pointer passes through.
+      vec2 side=delta+.61*spring.xy+(seed.xy-.5)*1.5;
+      side/=max(length(side),.001);
+      side+=vec2(-side.y,side.x)*(.08+.32*seed.y);
+      // A few distant motes barely move, softening the wake at its centre.
+      float weight=(.21+.36*seed.x+.12*depth)*mix(.08,1.,smoothstep(.02,.36,seed.z));
+      target=side*reach*pressure*weight;
+    }
+    float stepTime=orbit.y*mix(4.55+1.75*seed.x,29.+9.*seed.y,smoothstep(.0,.22,pressure));
+    vec2 error=spring.xy-target;
+    vec2 travel=(spring.zw+error)*stepTime;
+    return vec4(target,0.,0.)+vec4(error+travel,spring.zw-travel)*exp(-stepTime);
+  }
   void main(){
+    response=vec4(0.);
     vec3 q=point/128.-vec3(2.,-1.,2.);
     float start=releaseTime(q);
     float age=reveal-3.-start;
@@ -248,6 +280,8 @@ window.menDView=(()=>{
     float phi=arm+4.96-5.36*u+.35*filament+.065*sin(16.*u+filament*4.);
     phi+=.55*(1.-flight)+width*(scatter.y-.5)*4.;
     float z=5.*sin(3.*phi+u*3.)+(rnd.x-.5)*(5.+49.*trail*trail);
+    // Turn in the plane of the disk, before tilt, projection and parallax.
+    phi+=orbit.x;
     vec2 disk=vec2(r*cos(phi),r*sin(phi)*.64+z*.55);
     vec2 tilt=mat2(.835,.55,-.55,.835)*disk;
     float thread=1.-smoothstep(.06,.30,trail);
@@ -278,6 +312,14 @@ window.menDView=(()=>{
     float spark=1.-smoothstep(.002,.076,age);
     float alpha=(.21+.51*scatter.y+.46*bright+.74*spark)*strength*fade;
     alpha*=mix(1.,(.42+.76*u)*(.8+.41*thread),catchUp);
+    if(orbit.z>0.){
+      response=displace(gl_Position.xy*halfScreen/w,random3(uint(gl_VertexID)+6751u),depth);
+      vec2 shift=response.xy*catchUp*smoothstep(3.58,3.98,reveal);
+      gl_Position.xy+=w*shift/halfScreen;
+      float edge=smoothstep(.03,.48,length(shift)/orbit.z);
+      light=mix(light,tones[5],.38*edge);
+      alpha*=1.+.32*edge;
+    }
     shade=vec4(light,alpha);
   }`;
   const sparkFragment=`#version 300 es

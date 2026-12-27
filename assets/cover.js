@@ -12,6 +12,7 @@
   const chapters=['publications','research','about','contact'].map(id=>document.getElementById(id));
   const bar=document.querySelector('header');
   const idle=stage.querySelector('[data-spin]');
+  const cloudControl=chapters[3].querySelector('.cloud-control');
   const intro=document.querySelector('#home .intro');
   const portrait=matchMedia('(max-width:479px), (orientation:portrait)');
   const home=stage.querySelector('[data-home]');
@@ -183,7 +184,7 @@ void main(){
 
   let gl, ribbon, quick, dots, hull, dust, aura, surface, sparks;
   let economy=false,light=false;
-  function program(vs,fs,shared){
+  function program(vs,fs,shared,feedback){
     const p=gl.createProgram();
     for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
       const shader=gl.createShader(type);
@@ -191,12 +192,14 @@ void main(){
       if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader));
       gl.attachShader(p,shader); gl.deleteShader(shader);
     }
+    if(feedback)gl.transformFeedbackVaryings(p,[feedback],gl.INTERLEAVED_ATTRIBS);
     gl.linkProgram(p);
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
     const vao=shared||gl.createVertexArray();
     gl.bindVertexArray(vao);
     const u={};
     for(const name of ['fit','centre','basis','lens','reveal','pixelScale','charged','resolution','parallel','sway'])u[name]=gl.getUniformLocation(p,name);
+    if(feedback)for(const name of ['orbit','brush','halfScreen'])u[name]=gl.getUniformLocation(p,name);
     u.tones=gl.getUniformLocation(p,'tones[0]');
     return {p,vao,u};
   }
@@ -236,7 +239,7 @@ void main(){
       looks[2].disabled=false;
       stage.classList.add('with-surface');
       try{
-        sparks=program(view.sparkVertex,view.sparkFragment,layer.vao);
+        sparks=program(view.sparkVertex,view.sparkFragment,layer.vao,'response');
         sparks.count=mesh.pos.length/3;
         gl.bindVertexArray(null);
       }catch(error){console.warn('MenD · particles unavailable',error)}
@@ -310,7 +313,11 @@ void main(){
     route.timeline=timeline.getBoundingClientRect().top+y;
     route.target={width:a.width,height:a.height,cx:a.left+a.width*.5,
       cy:a.top+y-route.starts[2]+a.height*.5};
-    route.finishY=Math.max(top+50,(top+contactTitle.top+y-Math.min(route.starts[3],route.end))*.5);
+    // The contact heading marks the right edge of the art on short landscape
+    // phones. In portrait the available space ends just above the heading.
+    route.side=route.narrow&&contactTitle.left>innerWidth*.25?contactTitle.left:0;
+    route.finishY=route.side?top+.42*route.h:
+      Math.max(top+50,(top+contactTitle.top+y-Math.min(route.starts[3],route.end))*.5);
     locate();
   }
   function locate(){
@@ -331,8 +338,8 @@ void main(){
     let clarity=0,sky=0;
     camera.ortho=false;
     if(!stopped){
-      // The five anchors describe four reversible passes. No animation clock
-      // or accumulated wheel deltas: any restored scroll offset gives the same pose.
+      // Scroll alone drives the four reversible passes. Only the released
+      // particles have their own clock, independent of the camera.
       const t=clamp(y/Math.max(1,pub-1),0,1);
       const second=clamp((y-pub-1)/Math.max(1,research-pub-2),0,1);
       const entry=clamp(route.detailIn-h*1.03,pub+1,research-2);
@@ -390,8 +397,9 @@ void main(){
       }
       if(!route.pinned)chargeFrame.style.visibility='';
       if(route.narrow){
+        camera.landing=smooth(0,1,(breakUp-.47)/.53);
         const hold=route.top+target.height*.5+8;
-        camera.anchorY=mix(Math.max(hold,target.cy+about-y),route.finishY,smooth(.47,1.,breakUp));
+        camera.anchorY=mix(Math.max(hold,target.cy+about-y),route.finishY,camera.landing);
         const cut=camera.anchorY+target.height*.49+12-(route.timeline-y);
         timeline.style.setProperty('--cut',Math.max(-26,cut)+'px');
       }
@@ -421,7 +429,7 @@ void main(){
 
   // Perspective bounds of the real geometry, including the atom layer.
   // Framing is independent of the displayed representation and never stretches it.
-  function paint(mat){
+  function paint(mat,seconds){
     if(!available)return;
     const parallel=camera.ortho&&!full.open;
     if(parallel){
@@ -468,6 +476,11 @@ void main(){
         s=mix(s,scale,camera.frame);
         dx=mix(dx,2*target.cx/cssW-1,camera.frame);
         dy=mix(dy,1-2*camera.anchorY/cssH,camera.frame);
+        if(route.narrow&&camera.landing){
+          if(route.side)dx=mix(dx,route.side/cssW-1,camera.landing);
+          const fit=route.side?Math.min(route.side,route.h)/113:(route.finishY-route.top)/41;
+          s=mix(s,Math.min(s,fit*w/cssW),camera.landing);
+        }
       }
     }
     const amount=Math.min(view.progress,surface?(sparks?4:3):1);
@@ -483,7 +496,10 @@ void main(){
       if(layer===sparks)gl.uniform2f(u.sway,view.sway[0],view.sway[1]);
       if(u.reveal)gl.uniform1f(u.reveal,amount);
       if(u.charged)gl.uniform1f(u.charged,surface?.charged?1:0);
-      if(u.resolution)gl.uniform1f(u.resolution,w/cssW*clamp(cssW/1350,.62,1.6));
+      if(u.resolution){
+        const density=layer===sparks&&route.narrow?clamp(s*cssW/w/3,.73,1):1;
+        gl.uniform1f(u.resolution,w/cssW*clamp(cssW/1350,.62,1.6)*density);
+      }
       if(u.tones)gl.uniform3fv(u.tones,view.tones);
       if(u.pixelScale)gl.uniform1f(u.pixelScale,s);
     }
@@ -513,9 +529,64 @@ void main(){
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE,gl.ONE);
       gl.depthMask(false);
-      gl.drawArrays(gl.POINTS,0,sparks.count);
+      drawCloud(seconds);
       gl.depthMask(true);
       gl.disable(gl.BLEND);
+    }
+  }
+
+  // Both buffers stay on the GPU. Allocate them only after the first brush
+  // stroke, and stop updating them once the last displaced point has settled.
+  const cloud={angle:0,paused:false,tip:null,prior:null,ending:false,tail:0,live:false};
+  function liftBrush(){
+    if(cloud.tip===cloud.prior)cloud.tip=cloud.prior=null;
+    else cloud.ending=true;
+  }
+  function forgetBrush(){
+    cloud.tip=cloud.prior=null;
+    cloud.tail=0;cloud.ending=false;
+  }
+  function drawCloud(seconds){
+    const {u,count}=sparks;
+    const {tip,prior}=cloud;
+    const update=seconds>0 && (!!tip || cloud.tail>0);
+    const reach=clamp(Math.min(cssW,cssH)*.15,route.side?60:80,150);
+    gl.uniform4f(u.orbit,cloud.angle,seconds,update||cloud.tail>0?reach:0,tip?1:0);
+    gl.uniform2f(u.halfScreen,cssW*.5,cssH*.5);
+    if(tip){
+      const a=prior||tip;
+      gl.uniform4f(u.brush,a.x-cssW*.5,cssH*.5-a.y,tip.x-cssW*.5,cssH*.5-tip.y);
+    }
+    if(update&&!sparks.history){
+      sparks.history=[gl.createBuffer(),gl.createBuffer()];
+      for(const buffer of sparks.history){
+        gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+        gl.bufferData(gl.ARRAY_BUFFER,count*16,gl.DYNAMIC_COPY);
+      }
+    }
+    // A disabled attribute can still point at the next output buffer. Rebind
+    // the input even on the first frame of a new stroke, before capture.
+    if(update||cloud.tail>0){
+      gl.bindBuffer(gl.ARRAY_BUFFER,sparks.history[0]);
+      gl.vertexAttribPointer(4,4,gl.FLOAT,false,0,0);
+    }
+    if(cloud.tail>0)gl.enableVertexAttribArray(4);
+    else{
+      gl.disableVertexAttribArray(4);
+      gl.vertexAttrib4f(4,0,0,0,0);
+    }
+    if(update){
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,sparks.history[1]);
+      gl.beginTransformFeedback(gl.POINTS);
+    }
+    gl.drawArrays(gl.POINTS,0,count);
+    if(update){
+      gl.endTransformFeedback();
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);
+      sparks.history.reverse();
+      cloud.tail=tip?2.6:Math.max(0,cloud.tail-seconds);
+      cloud.prior=tip;
+      if(cloud.ending){cloud.tip=cloud.prior=null;cloud.ending=false}
     }
   }
 
@@ -529,6 +600,9 @@ void main(){
   function display(value){
     // If the deferred surface is still loading, keep the intact atoms visible.
     value=surface?value:Math.min(1,value);
+    if(value<=3.58)forgetBrush();
+    else if(value<=3.9)liftBrush();
+    if(value<=3)cloud.angle=0;
     if(view.progress!==value){
       view.progress=value;
       mode.style.setProperty('--fraction',Math.min(1,value).toFixed(5));
@@ -595,10 +669,10 @@ void main(){
     if(canvas.width!==nx || canvas.height!==ny){canvas.width=nx;canvas.height=ny}
     gl.viewport(0,0,nx,ny);
   }
-  function draw(){
+  function draw(seconds=0){
     const lean=!camera.ortho&&route.narrow&&!full.open?smooth(2.,3.,view.progress):0;
     const pose=rotate(basis,offsetX+lean*view.sway[0],offsetY+lean*view.sway[1]);
-    paint(camera.angle===0?pose:rotate(pose,camera.angle,camera.tilt,camera.roll));
+    paint(camera.angle===0?pose:rotate(pose,camera.angle,camera.tilt,camera.roll),seconds);
   }
   function freeze(){
     basis=rotate(basis,offsetX,offsetY);
@@ -614,12 +688,15 @@ void main(){
   }
   function tick(now){
     job=0;
-    if(!canRun()){stamp=0;return}
+    if(!canRun()){stamp=0;cloud.live=false;return}
     const dt=stamp?Math.min(economy?115:55,now-stamp):16;
     const idleMove=!tracked&&!drag&&!stopped&&(full.open||camera.page===0);
+    const orbiting=!!sparks&&!stopped&&!cloud.paused&&!full.open&&view.progress>3.9;
+    if(orbiting && cloud.live && !cloud.tip && !cloud.tail && view.progress===4 &&
+       !movingPage && dt<(economy?40:30)) {schedule();return}
     if(stamp&&idleMove&&dt<30&&look===sweep&&zoom===zoomGoal){schedule();return}
     stamp=now;
-    // Hover takes control immediately. Holding still leaves a completely still image.
+    // Hover on the cover takes control of the model. Contact has its own orbit.
     if(idleMove){
       elapsed+=dt*.001;
       goalX=.27*Math.sin(elapsed*.4);
@@ -643,15 +720,26 @@ void main(){
       if(camera.ortho&&view.progress<3)window.dispatchEvent(new Event('mend-sway'));
     }
     const active=(!stopped&&!full.open&&(view.sway[0]!==driftX||view.sway[1]!==driftY)) || idleMove || (!stopped&&!drag&&(lampX!==goalX||lampY!==goalY)) || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep;
-    const moving=active || movingPage || Boolean(drag || pinchStart);
+    const seconds=dt*.001;
+    if(orbiting && cloud.live){
+      const gain=smooth(0,1,(view.progress-3.9)*10);
+      cloud.angle=(cloud.angle+seconds*gain*Math.PI*2/84)%(Math.PI*2);
+    }
+    cloud.live=orbiting;
+    const wake=!stopped&&!cloud.paused&&!full.open&&!!sparks&&
+      view.progress>3.58&&(!!cloud.tip||cloud.tail>0);
+    const moving=active || orbiting || wake || movingPage || Boolean(drag || pinchStart);
     if(economy && light!==moving)resolution(moving);
-    draw();
-    if(active)schedule();
+    draw(wake?seconds:0);
+    if(active || orbiting || wake)schedule();
     else stamp=0;
   }
   function label(el,value){el.title=value;el.setAttribute('aria-label',value)}
   function sync(){
     stage.classList.toggle('stopped',stopped);
+    cloudControl.hidden=stopped||!sparks;
+    cloudControl.classList.toggle('paused',cloud.paused);
+    label(cloudControl,cloud.paused?text('继续星云动画','Resume nebula motion'):text('暂停星云动画','Pause nebula motion'));
     display(sweep);
     label(idle,stopped?text('开启鼠标跟随、滚动切换和自动转动','Resume pointer, scroll and idle motion'):text('暂停鼠标跟随、滚动切换和自动转动','Pause pointer, scroll and idle motion'));
     label(fitting,full.open?text('退出大图','Exit expanded view'):text('展开三维模型','Expand 3D view'));
@@ -660,6 +748,7 @@ void main(){
   }
   function toggle(){
     if(!stopped)freeze();
+    forgetBrush();cloud.live=false;
     stopped=!stopped;
     if(!stopped)pagePhase=-1;
     space(!stopped&&!stage.classList.contains('without-surface'));
@@ -677,6 +766,12 @@ void main(){
   function magnify(amount){zoomGoal=clamp(zoomGoal+amount,.75,2.75);sync()}
   for(const el of stage.querySelectorAll('button[aria-label]'))el.title=el.getAttribute('aria-label');
   idle.addEventListener('click',toggle);
+  cloudControl.addEventListener('click',()=>{
+    cloud.paused=!cloud.paused;
+    cloud.tip=cloud.prior=null;
+    cloud.ending=cloud.live=false;
+    sync();
+  });
   home.addEventListener('click',restore);
   near.addEventListener('click',()=>magnify(.25));
   far.addEventListener('click',()=>magnify(-.25));
@@ -717,11 +812,26 @@ void main(){
     return [clamp(2*(e.clientX-r.left)/r.width-1,-1,1),clamp(2*(e.clientY-r.top)/r.height-1,-1,1)];
   }
   function release(){
+    liftBrush();
+    lastX=lastY=undefined;
     if(!tracked)return;
     tracked=false;elapsed=0;originX=originY=0;schedule();
   }
   let lastX,lastY;
+  function brush(e){
+    const x=e.clientX,y=e.clientY;
+    const outside=route.side?x>route.side:route.narrow?y>2*route.finishY-route.top:x>route.target.cx+.74*route.target.width;
+    if(outside || y<route.top || !e.isPrimary || cloud.paused || !sparks || stopped ||
+       !(e.target instanceof Element) ||
+       e.target.closest('header,a,button,footer,.invitation,#contact-label,dialog') || !canRun()){
+      liftBrush();return;
+    }
+    cloud.tip={x,y};
+    cloud.ending=false;
+    schedule();
+  }
   function follow(e){
+    if(!full.open&&view.progress>3.9){brush(e);return}
     if(e.pointerType==='touch')return;
     // WebKit can repeat the last position as the page scrolls beneath it.
     // Only a change in screen position should change the viewing angle.
@@ -745,6 +855,11 @@ void main(){
     schedule();
   }
   window.addEventListener('pointermove',follow,{passive:true});
+  window.addEventListener('pointerdown',e=>{
+    if(!full.open&&view.progress>3.9)brush(e);
+  },{passive:true});
+  window.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')liftBrush()},{passive:true});
+  window.addEventListener('pointercancel',liftBrush,{passive:true});
   document.documentElement.addEventListener('pointerleave',release);
   window.addEventListener('blur',release);
   // Inline, keep vertical page scrolling. In the expanded viewer two fingers zoom the model.
@@ -829,6 +944,7 @@ void main(){
   });
   function fallback(){
     fingers.clear();pinchStart=null;
+    forgetBrush();cloud.live=false;cloudControl.hidden=true;
     available=starting=false;canvas.tabIndex=-1;
     space(false);view.control.hidden=true;
     stage.classList.remove('ready','held');drag=null;
@@ -862,7 +978,10 @@ void main(){
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()});
   canvas.addEventListener('webglcontextrestored',start);
   window.addEventListener('mend-color',schedule);
-  document.addEventListener('visibilitychange',schedule);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){forgetBrush();cloud.live=false;stamp=0}
+    else schedule();
+  });
   for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',schedule);
   scene.classList.add('linked');
   const bounds=new ResizeObserver(resize);
