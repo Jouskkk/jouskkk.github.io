@@ -13,6 +13,8 @@
   const bar=document.querySelector('header');
   const idle=stage.querySelector('[data-spin]');
   const cloudControl=chapters[3].querySelector('.cloud-control');
+  const cue=chapters[3].querySelector('.wave-cue');
+  const aimMark=chapters[3].querySelector('.wave-aim');
   const intro=document.querySelector('#home .intro');
   const portrait=matchMedia('(max-width:479px), (orientation:portrait)');
   const home=stage.querySelector('[data-home]');
@@ -319,7 +321,9 @@ void main(){
     const a=chargeView.getBoundingClientRect();
     const contactTitle=chapters[3].querySelector('h2').getBoundingClientRect();
     route.top=top;
-    route.timeline=timeline.getBoundingClientRect().top+y;
+    const list=timeline.getBoundingClientRect();
+    route.timeline=list.top+y;
+    route.copy=list.left;
     route.target={width:a.width,height:a.height,cx:a.left+a.width*.5,
       cy:a.top+y-route.starts[2]+a.height*.5};
     // The contact heading marks the right edge of the art on short landscape
@@ -341,6 +345,7 @@ void main(){
     const middle=smooth(research,about,y);
     const last=Math.min(contact,end);
     const close=smooth(about,last,y);
+    scene.style.setProperty('--art-boundary',mix(route.copy,route.right,close)+'px');
     const focus=smooth(route.detailIn-h*1.19,route.detailIn-h*.71,y)*
       (1-smooth(route.detailOut-h*.57,route.detailOut-h*.02,y));
     const shade=smooth(0,Math.min(pub*.48,h*.45),y);
@@ -488,10 +493,23 @@ void main(){
         s=mix(s,scale,camera.frame);
         dx=mix(dx,2*target.cx/cssW-1,camera.frame);
         dy=mix(dy,1-2*camera.anchorY/cssH,camera.frame);
+        // Open up the left column only as the surface comes apart. The
+        // protein is still centred on its original frame at Experience.
+        if(parallel&&camera.turn){
+          const boxH=route.bottom-route.top;
+          const size=Math.min(route.right/140,boxH/132);
+          s=mix(s,size*w/cssW,camera.turn);
+          dx=mix(dx,.98*route.right/cssW-1,camera.turn);
+          dy=mix(dy,1-(route.top+route.bottom)/cssH,camera.turn);
+        }
         if(route.narrow&&camera.landing){
           if(route.side)dx=mix(dx,route.side/cssW-1,camera.landing);
-          const fit=route.side?Math.min(route.side,route.h)/113:(route.finishY-route.top)/41;
+          const fit=route.side?Math.min(route.side,route.h)/113:Math.min(cssW/130,(route.finishY-route.top)/55);
           s=mix(s,Math.min(s,fit*w/cssW),camera.landing);
+          if(!route.side){
+            dx=mix(dx,s*(x0+x1)/w,camera.landing);
+            dy=mix(dy,1-2*route.finishY/cssH+s*(y0+y1)/h,camera.landing);
+          }
         }
       }
     }
@@ -588,11 +606,24 @@ void main(){
   // Allocate the two GPU buffers on first interaction. Stop updating
   // them once the last displaced point has settled.
   const cloud={angle:0,paused:false,tip:null,prior:null,ending:false,tail:0,live:false};
+  function hideAim(){
+    if(!aimMark.hidden)aimMark.hidden=true;
+    aimMark.classList.remove('pressing');
+  }
+  function showAim(e){
+    const touch=e.pointerType!=='mouse';
+    if(cue.contains(e.target)||(touch&&!press)){hideAim();return}
+    aimMark.classList.toggle('touch',touch);
+    aimMark.style.transform='translate3d('+e.clientX+'px,'+e.clientY+'px,0)';
+    if(aimMark.hidden)aimMark.hidden=false;
+  }
   function liftBrush(){
+    hideAim();
     if(cloud.tip===cloud.prior)cloud.tip=cloud.prior=null;
     else cloud.ending=true;
   }
   function forgetBrush(){
+    hideAim();
     press=resting=null;waves.length=0;
     cloud.tip=cloud.prior=null;
     cloud.tail=0;cloud.ending=false;
@@ -654,6 +685,8 @@ void main(){
   function display(value){
     // If the deferred surface is still loading, keep the intact atoms visible.
     value=surface?value:Math.min(1,value);
+    const hideCue=value<=3.9||stopped||cloud.paused||!sparks||full.open;
+    if(cue.hidden!==hideCue)cue.hidden=hideCue;
     if(value<=3.58)forgetBrush();
     else if(value<=3.9){press=resting=null;liftBrush()}
     if(value<=3)cloud.angle=0;
@@ -822,6 +855,7 @@ void main(){
   idle.addEventListener('click',toggle);
   cloudControl.addEventListener('click',()=>{
     cloud.paused=!cloud.paused;
+    hideAim();
     press=resting=null;
     cloud.tip=cloud.prior=null;
     cloud.ending=cloud.live=false;
@@ -873,16 +907,19 @@ void main(){
     tracked=false;elapsed=0;originX=originY=0;schedule();
   }
   let lastX,lastY;
-  function overCloud(e){
+  function overCloud(e,includeCue=false){
     const x=e.clientX,y=e.clientY;
     return !full.open && view.progress>3.9 && !cloud.paused && sparks && !stopped &&
-      e.isPrimary && x>=0 && x<route.right && y>=route.top && y<route.bottom &&
-      e.target instanceof Element &&
-      !e.target.closest('header,a,button,footer,.invitation,#contact-label,dialog') && canRun();
+      e.isPrimary && e.target instanceof Element && canRun() &&
+      ((includeCue && cue.contains(e.target)) ||
+       (x>=0 && x<route.right && y>=route.top && y<route.bottom &&
+        Math.hypot(x-cloud.x,y-cloud.y)<=cloud.radius &&
+        !e.target.closest('header,a,button,footer,.invitation,#contact-label,dialog')));
   }
   function brush(e){
     const x=e.clientX,y=e.clientY;
     if(!overCloud(e)){liftBrush();return}
+    showAim(e);
     // Let the centre refill under a stationary cursor after a click. Small
     // duplicate move events can also arrive after a tap or layout change.
     if(resting && Math.hypot(x-resting.x,y-resting.y)<3)return;
@@ -892,21 +929,36 @@ void main(){
     schedule();
   }
   function launch(e){
+    aimMark.classList.remove('pressing');
     const start=press;
     press=null;
-    if(!start || e.pointerId!==start.id || !overCloud(e) ||
+    if(!start || e.pointerId!==start.id || !overCloud(e,true) ||
        Math.hypot(e.clientX-start.x,e.clientY-start.y)>start.slop ||
        (e.pointerType==='touch'&&e.timeStamp-start.time>550))return;
+    ripple(e.clientX,e.clientY);
+  }
+  function ripple(x,y){
+    cue.classList.add('used');
     // Release the brush independently. Leaving the cloud does not cancel
     // pulses already propagating through it.
     cloud.tip=cloud.prior=null;cloud.ending=false;
-    resting={x:e.clientX,y:e.clientY};
+    resting={x,y};
     if(waves.length===view.maxWaves)waves.shift();
-    waves.push({x:e.clientX/cssW-.5,y:.5-e.clientY/cssH,age:0});
+    waves.push({x:x/cssW-.5,y:.5-y/cssH,age:0});
     schedule();
   }
+  cue.addEventListener('click',e=>{
+    // Pointer releases already went through the same travel and duration
+    // checks as the rest of the cloud. Anchor keyboard activation to the pin.
+    if(e.detail||cue.hidden||!canRun())return;
+    const pin=cue.querySelector('.wave-pin').getBoundingClientRect();
+    ripple(pin.left+pin.width*.5,pin.top+pin.height*.5);
+  });
   function follow(e){
-    if(press && Math.hypot(e.clientX-press.x,e.clientY-press.y)>press.slop)press=null;
+    if(press && Math.hypot(e.clientX-press.x,e.clientY-press.y)>press.slop){
+      press=null;
+      aimMark.classList.remove('pressing');
+    }
     if(!full.open&&view.progress>3.9){brush(e);return}
     if(e.pointerType==='touch')return;
     // WebKit can repeat the last position as the page scrolls beneath it.
@@ -933,10 +985,10 @@ void main(){
   window.addEventListener('pointermove',follow,{passive:true});
   window.addEventListener('pointerdown',e=>{
     press=null;
-    if(e.button!==0 || e.ctrlKey || e.metaKey || e.altKey || !overCloud(e))return;
-    // Exclude the empty margins on wide screens and the copy next to the art.
-    if(Math.hypot(e.clientX-cloud.x,e.clientY-cloud.y)>cloud.radius)return;
+    if(e.button!==0 || e.ctrlKey || e.metaKey || e.altKey || !overCloud(e,true))return;
     press={x:e.clientX,y:e.clientY,id:e.pointerId,slop:e.pointerType==='touch'?12:6,time:e.timeStamp};
+    showAim(e);
+    if(!aimMark.hidden)aimMark.classList.add('pressing');
   },{passive:true});
   window.addEventListener('pointerup',e=>{
     if(e.pointerType!=='mouse')liftBrush();
@@ -1027,7 +1079,7 @@ void main(){
   });
   function fallback(){
     fingers.clear();pinchStart=null;
-    forgetBrush();cloud.live=false;cloudControl.hidden=true;
+    forgetBrush();cloud.live=false;cue.hidden=cloudControl.hidden=true;
     available=starting=false;canvas.tabIndex=-1;
     space(false);view.control.hidden=true;
     stage.classList.remove('ready','held');drag=null;

@@ -25,14 +25,14 @@
 <script>document.documentElement.classList.add('js')</script>
 <link rel="stylesheet" href="assets/edition.css?v=9">
 <link rel="stylesheet" href="assets/hero.css?v=14" media="screen">
-<link rel="stylesheet" href="assets/reading.css?v=15" media="screen">
-<style media="print">.charge-frame,.cloud-control{display:none!important}</style>
+<link rel="stylesheet" href="assets/reading.css?v=18" media="screen">
+<style media="print">.charge-frame,.cloud-control,.wave-cue,.wave-aim{display:none!important}</style>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "ProfilePage", "url": "https://jouskkk.github.io/en.html", "inLanguage": "en", "mainEntity": {"@type": "Person", "name": "Siqi Liu", "alternateName": "刘思奇", "givenName": "Siqi", "familyName": "Liu", "jobTitle": "PhD student", "url": "https://jouskkk.github.io/", "sameAs": ["https://github.com/Jouskkk"], "affiliation": {"@type": "CollegeOrUniversity", "name": "Shanghai Jiao Tong University"}, "alumniOf": [{"@type": "CollegeOrUniversity", "name": "Jiangnan University"}, {"@type": "CollegeOrUniversity", "name": "Qilu University of Technology"}], "knowsAbout": ["Enzyme engineering", "Computational structural biology", "Synthetic biology"]}}</script>
 <script defer src="assets/profile.js?v=9" onerror="document.documentElement.classList.remove('js')"></script>
 <script defer src="assets/geometry.js?v=13"></script>
 <script defer src="assets/atoms.js"></script>
 <script defer src="assets/representation.js?v=17"></script>
-<script defer src="assets/cover.js?v=17"></script>
+<script defer src="assets/cover.js?v=18"></script>
 <script defer src="assets/structure.js?v=13"></script>
 </head>
 <body>
@@ -328,16 +328,21 @@
  </div>
 </section>
 <section id="contact" class="section split" aria-labelledby="contact-label">
+ <button type="button" class="wave-cue" aria-label="Send a wave through the nebula" hidden>
+  <span class="wave-pin" aria-hidden="true"></span><svg viewBox="0 0 56 32" aria-hidden="true" focusable="false"><path d="M0 0 30 30H56"/></svg>
+  <span class="for-mouse">Click the nebula</span><span class="for-touch">Tap the nebula</span>
+ </button>
+ <span class="wave-aim" aria-hidden="true" hidden></span>
  <div class="left"><div class="section-mark" aria-hidden="true">04</div><h2 id="contact-label">Contact</h2>
   <button type="button" class="cloud-control" aria-label="Pause nebula motion" hidden><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pause"/></svg><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-play"/></svg></button>
  </div>
  <div class="invitation">
-  <p>I’m happy to discuss enzyme structure, catalysis and biosynthesis.</p>
+  <p>Let’s talk about enzyme structure, catalysis and biosynthesis.</p>
   <div class="actions">
-   <a class="ink" href="https://github.com/Jouskkk/jouskkk.github.io/issues/new" rel="noopener noreferrer" target="_blank">Start a public discussion on GitHub<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
-   <a class="ink" href="https://github.com/Jouskkk" rel="noopener noreferrer" target="_blank">Jouskkk <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
+   <a class="ink" href="https://github.com/Jouskkk/jouskkk.github.io/issues/new" rel="noopener noreferrer" target="_blank">Post on GitHub<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
+   <a class="ink" href="https://github.com/Jouskkk" rel="noopener noreferrer" target="_blank" aria-label="GitHub profile of Jouskkk">@Jouskkk <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
   </div>
-  <p class="account">You’ll need a GitHub account. Posts are visible to everyone.</p>
+  <p class="account">Sign in to GitHub to leave a public message.</p>
  </div>
 </section>
 </main>

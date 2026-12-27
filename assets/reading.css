@@ -416,3 +416,120 @@ footer .top{color:var(--ice)}
   background:radial-gradient(ellipse 68% 64%,#030610dc 26%,#030610a2 68%,transparent)
  }
 }
+
+/* On the last stop, give the spiral its own half of the composition. */
+.journey #contact .invitation p:first-child{color:#d3dfef;line-height:1.55;font-weight:440;text-wrap:balance}
+.journey #contact .invitation .actions{align-items:center}
+.journey #contact .invitation a:first-child{font-weight:550;transition:transform .2s,background .22s,box-shadow .24s}
+.journey #contact .invitation a:first-child:active{transform:scale(.97)}
+.journey #contact .invitation a:last-child{color:#d0dfed}
+.journey #contact .invitation a:last-child:is(:hover,:focus-visible){color:var(--ice)}
+.journey #contact .account{color:#aabbd2}
+@media(min-width:801px) and (min-height:551px){
+ .journey #contact{
+  grid-template-columns:minmax(0,1.07fr) minmax(0,1fr);
+  gap:clamp(19px,2.9svh,34px) clamp(42px,6vw,115px)
+ }
+ .journey #contact::before{width:45%}
+ .journey #contact::after{left:45%;background:radial-gradient(ellipse closest-side,#030610a8 27%,#03061050 71%,transparent)}
+ .journey #contact h2{font-size:clamp(54px,5.25vw,94px);letter-spacing:-.046em;font-weight:525;line-height:1.12}
+ .journey #contact h2:lang(en){font-size:clamp(60px,6.4vw,109px);letter-spacing:-.073em;font-weight:490}
+ .journey #contact .section-mark{margin-bottom:clamp(19px,2.3svh,31px)}
+ .journey #contact .invitation p:first-child{max-width:30em;font-size:clamp(17px,1.55vw,27px)}
+ .journey #contact .invitation p:first-child:lang(en){max-width:25em;font-size:clamp(19px,1.7vw,30px);line-height:1.42}
+ .journey #contact .invitation .actions{gap:clamp(23px,2.3vw,45px);margin-top:clamp(22px,3.8vh,45px)}
+ .journey #contact .invitation .actions a:first-child{min-height:48px;padding:.85em 1.46em}
+ .journey #contact .invitation p.account{margin-top:1.18em;font-size:clamp(13px,.98vw,16px)}
+}
+@media(min-width:801px){
+ .stage-frame .scene.linked::before{--copy:var(--art-boundary,calc(var(--edge) + .34 * var(--wide) + var(--gutter)))}
+}
+@media(min-width:801px) and (max-height:550px){
+ .journey #contact{grid-template-columns:49% minmax(0,1fr);column-gap:4%;row-gap:clamp(11px,3.4svh,19px)}
+ .journey #contact::after{left:42%}
+ .journey #contact h2{font-size:clamp(33px,min(4.4vw,10svh),54px)}
+ .journey #contact .invitation p:first-child{font-size:clamp(16px,1.65vw,21px);line-height:1.38}
+ .journey #contact .invitation .actions{margin-top:clamp(12px,3.8svh,20px);gap:19px;font-size:14px}
+ .journey #contact .invitation a:first-child{font-size:14px;padding-inline:1.25em}
+ .journey #contact .invitation p.account{font-size:13px;margin-top:11px}
+}
+@media(max-width:800px) and (min-height:551px){
+ .journey #contact .left{margin-bottom:clamp(13px,2.2vh,22px)}
+ .journey #contact h2{font-size:clamp(36px,5.25svh,54px);letter-spacing:-.045em}
+ .journey #contact h2:lang(en){font-size:clamp(38px,5.75svh,56px);letter-spacing:-.066em}
+ .journey #contact .invitation .actions{gap:clamp(15px,5.2vw,29px);margin-top:clamp(14px,2.7svh,28px);font-size:clamp(14px,3.9vw,16px)}
+ .journey #contact .invitation a:first-child{padding-inline:1.23em}
+ .journey #contact .invitation p.account{margin-top:12px;text-wrap:pretty}
+}
+@media(max-width:375px){
+ .journey #contact .invitation p:first-child{font-size:16px;line-height:1.45}
+ .journey #contact .invitation .actions{gap:14px 17px;font-size:14px}
+ .journey #contact .invitation a:first-child{padding-inline:1.08em}
+ .journey #contact .invitation p.account{font-size:12.5px}
+}
+@media(hover:hover){
+ .journey #contact .invitation a:first-child:hover{background:var(--ice);box-shadow:0 0 23px color-mix(in srgb,var(--rim) 22%,transparent)}
+}
+
+/* The small callout folds away after the first wave. It stays available
+   from the keyboard and reappears when it receives keyboard focus. */
+.wave-cue{
+ position:absolute;left:33.2%;bottom:max(16%,calc(50% - 15.2vw - 22px));z-index:2;min-height:44px;user-select:none;
+ display:inline-flex;align-items:center;gap:9px;border-radius:5px;
+ color:#d7e9fa;font-size:clamp(12px,.95vw,16px);font-weight:440;letter-spacing:.05em;
+ text-shadow:0 1px 9px #000,0 1px 5px #01030e;transition:opacity .35s,color .2s
+}
+.wave-cue:lang(en){letter-spacing:.005em}
+.wave-cue>svg{width:clamp(34px,3.7vw,64px);align-self:center;stroke:var(--ice);stroke-width:1;opacity:.75;fill:none;overflow:visible;transform:translateY(-43%)}
+.wave-cue .for-touch{display:none}
+.wave-cue::before{content:"";position:absolute;left:-22px;top:calc(50% - 22px - clamp(18px,1.92vw,34px));width:44px;height:44px}
+.wave-cue .wave-pin{
+ position:absolute;left:0;top:50%;width:6px;height:6px;border-radius:50%;color:var(--ice);background:currentColor;
+ box-shadow:0 0 6px currentColor,0 0 14px currentColor;transform:translate(-50%,calc(-50% - clamp(18px,1.92vw,34px)))
+}
+.wave-pin::before,.wave-pin::after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid currentColor}
+.wave-pin::before{opacity:.65;transition:transform .25s}
+.wave-pin::after{opacity:0;animation:wave-hint 2.15s ease-out .25s 3}
+@keyframes wave-hint{from{opacity:.9;transform:scale(.48)}to{opacity:0;transform:scale(1.95)}}
+.wave-cue:is(:hover,:focus-visible){color:var(--ice)}
+.wave-cue:is(:hover,:focus-visible) .wave-pin::before{transform:scale(1.32)}
+.wave-cue:active .wave-pin::before{transform:scale(.7)}
+.wave-cue:focus-visible{outline:none;transition:none}
+.wave-cue:focus-visible :is(.for-touch,.for-mouse){outline:2px solid var(--focus);outline-offset:5px;border-radius:3px}
+@starting-style{.wave-cue:not([hidden],:focus-visible){opacity:0}}
+.wave-cue.used:not(:focus-visible){opacity:0;pointer-events:none}
+.wave-aim{position:fixed;left:0;top:0;width:0;height:0;z-index:3;pointer-events:none;display:none}
+@media(forced-colors:none){
+ .wave-aim{display:block;color:var(--ice)}
+ body:has(.wave-aim:not([hidden],.touch)){cursor:none}
+ .wave-aim::before,.wave-aim::after{
+  content:"";position:absolute;inset:-16px;border-radius:50%;border:1px solid currentColor;
+  opacity:.8;box-shadow:0 0 11px color-mix(in srgb,currentColor 30%,transparent);
+  transition:transform .2s ease-out,background .15s,opacity .18s
+ }
+ .wave-aim::after{inset:-2.5px;background:#fff;box-shadow:0 0 9px currentColor;opacity:1}
+ .wave-aim.touch::before{inset:-27px}
+ .wave-aim.touch:not(.pressing){display:none}
+ .wave-aim.pressing::before{transform:scale(.5);opacity:1;background:color-mix(in srgb,currentColor 24%,transparent);transition-duration:75ms}
+ .wave-aim.touch.pressing::before{transform:scale(.85);background:transparent;animation:touch-down .18s ease-out}
+ @keyframes touch-down{from{transform:scale(1.2);opacity:0}}
+}
+@media(pointer:coarse),(hover:none){
+ .wave-cue .for-mouse{display:none}
+ .wave-cue .for-touch{display:inline}
+}
+@media(max-width:800px){
+ .wave-cue{top:13px;left:0;bottom:auto;flex-direction:row-reverse;gap:7px}
+ .wave-cue>svg{transform:rotate(180deg) translateY(-43%);width:37px}
+ .wave-cue::before{left:calc(100% - 22px);top:calc(50% - 2px)}
+ .wave-cue .wave-pin{top:50%;left:100%;transform:translate(-50%,calc(-50% + 20px))}
+}
+@media(min-width:520px) and (max-height:550px) and (orientation:landscape){
+ .wave-cue{top:5px;bottom:auto;left:clamp(0px,21vw - 40svh,10vw);flex-direction:row-reverse;font-size:11.5px;gap:6px}
+ .wave-cue>svg{transform:rotate(180deg) translateY(-43%);width:28px}
+ .wave-cue::before{left:calc(100% - 22px);top:calc(50% - 7px)}
+ .wave-cue .wave-pin{top:50%;left:100%;transform:translate(-50%,calc(-50% + 15px))}
+}
+@media(prefers-reduced-motion:reduce){
+ .wave-pin::after,.wave-aim.touch.pressing::before{animation:none}
+}
