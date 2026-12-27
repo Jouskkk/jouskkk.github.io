@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Siqi Liu · Enzyme Engineering · Shanghai Jiao Tong University</title>
 <meta name="description" content="Siqi Liu is a PhD student in the Jun Ni Group at Shanghai Jiao Tong University working on enzyme engineering, computational structural biology and synthetic biology.">
-<meta name="theme-color" content="#f6f6f3">
+<meta name="theme-color" content="#030610">
 <meta name="color-scheme" content="light">
 <link rel="canonical" href="https://jouskkk.github.io/en.html">
 <link rel="alternate" hreflang="zh-Hans" href="https://jouskkk.github.io/">
@@ -22,12 +22,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
 <link rel="apple-touch-icon" href="assets/touch.png">
-<link rel="stylesheet" href="assets/edition.css?v=7">
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="assets/edition.css?v=8">
+<link rel="stylesheet" href="assets/hero.css?v=8" media="screen">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "ProfilePage", "url": "https://jouskkk.github.io/en.html", "inLanguage": "en", "mainEntity": {"@type": "Person", "name": "Siqi Liu", "alternateName": "刘思奇", "givenName": "Siqi", "familyName": "Liu", "jobTitle": "PhD student", "url": "https://jouskkk.github.io/", "sameAs": ["https://github.com/Jouskkk"], "affiliation": {"@type": "CollegeOrUniversity", "name": "Shanghai Jiao Tong University"}, "alumniOf": [{"@type": "CollegeOrUniversity", "name": "Jiangnan University"}, {"@type": "CollegeOrUniversity", "name": "Qilu University of Technology"}], "knowsAbout": ["Enzyme engineering", "Computational structural biology", "Synthetic biology"]}}</script>
-<script defer src="assets/profile.js?v=6"></script>
+<script defer src="assets/profile.js?v=8" onerror="document.documentElement.classList.remove('js')"></script>
 <script defer src="assets/geometry.js"></script>
 <script defer src="assets/atoms.js"></script>
-<script defer src="assets/cover.js"></script>
+<script defer src="assets/cover.js?v=8"></script>
 <script defer src="assets/structure.js?v=6"></script>
 </head>
 <body>
@@ -48,11 +50,10 @@
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
 </defs></svg>
 <a class="skip" href="#content">Skip to content</a>
-<header>
+<header class="over-hero">
  <div class="wrap bar">
   <a class="brand" href="#home" aria-label="Siqi Liu home">
    <img src="assets/mark.svg" width="45" height="32" alt="">
-   <span lang="en">Enzyme Engineering<span class="slash">/</span>Structural Biology</span>
   </a>
   <nav id="nav" aria-label="Main navigation">
    <a href="#home" aria-current="location">Home</a>
@@ -70,21 +71,27 @@
 <main id="content" class="wrap">
 <section id="home" class="hero" aria-labelledby="name">
  <div class="intro">
+  <p class="discipline" lang="en">Enzyme engineering <span aria-hidden="true"></span> Structural biology</p>
   <h1 id="name"><span class="latin" lang="en">Siq<span>i</span> Liu</span> <span class="han" lang="zh-CN">刘思奇</span></h1>
   <div class="bio">
    <p class="affiliation">PhD student, Shanghai Jiao Tong University</p>
    <p class="lead">I use molecular simulations and enzyme assays in the Jun Ni Group to study how enzymes recognize substrates and catalyze reactions.</p>
   </div>
+   <div class="shortcuts">
+    <a class="cv ink" href="Siqi-Liu-EN.pdf" rel="noopener noreferrer" target="_blank">Academic CV<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
+    <a class="gh ink" href="https://github.com/Jouskkk" rel="noopener noreferrer" target="_blank">GitHub<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
+   </div>
  </div>
  <figure class="cover">
   <div class="stage-frame">
    <div class="macro">
     <picture class="replica">
-     <source media="(max-width:640px)" srcset="assets/menD-narrow.webp">
-     <img src="assets/menD-wide.webp" fetchpriority="high" alt="Ribbon model of Bacillus subtilis MenD, chain A, PDB 2X7J" width="1575" height="906">
+     <source media="(max-width:479px), (orientation:portrait)" srcset="assets/menD-narrow.webp?v=8">
+     <img src="assets/menD-wide.webp?v=8" fetchpriority="high" alt="Ribbon model of Bacillus subtilis MenD, chain A, PDB 2X7J" width="1800" height="1125">
     </picture>
     <canvas class="protein" role="img" tabindex="-1" aria-label="3D view of MenD. Move the pointer to turn, drag or use arrow keys to rotate, Space to pause, Home to reset, Enter to enlarge."></canvas>
     <div class="specimen"><span>MenD</span><i lang="la">Bacillus subtilis</i></div>
+    <div class="deck">
     <div class="representations" role="group" aria-label="Protein representation">
      <button data-look="ribbon" type="button" aria-pressed="true">Ribbon</button>
      <button data-look="atoms" type="button" aria-pressed="false">Atoms</button>
@@ -103,17 +110,15 @@
      <button type="button" data-near="in" aria-label="Zoom in"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
      <button type="button" data-fit aria-haspopup="dialog" aria-label="Expand 3D view"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-expand"/></svg><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
     </div>
+    </div>
    </div>
   </div>
   <figcaption>
-   <div class="shortcuts">
-    <a class="cv ink" href="Siqi-Liu-EN.pdf" rel="noopener noreferrer" target="_blank">CV<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
-    <a class="gh ink" href="https://github.com/Jouskkk" rel="noopener noreferrer" target="_blank">GitHub<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
-   </div>
    <div class="inscription">
-    <a class="caption" href="https://www.rcsb.org/structure/2X7J" rel="noopener noreferrer" target="_blank" aria-label="MenD · PDB 2X7J">PDB 2X7J<span class="sep"> / </span><span class="pdb">Chain A</span></a>
-    <a href="#research" data-expand class="focus-link" aria-haspopup="dialog"><span class="full-label">Structure &amp; research</span><span class="short-label">About MenD</span> <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-expand"/></svg></a>
+    <a href="#research" data-expand class="focus-link" aria-haspopup="dialog" aria-label="About MenD and its structure"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-orbit"/></svg><span lang="en">MenD</span><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
+    <a class="caption" href="https://www.rcsb.org/structure/2X7J" rel="noopener noreferrer" target="_blank" aria-label="MenD · PDB 2X7J">PDB 2X7J<span class="sep">/</span><span class="pdb">Chain A</span></a>
    </div>
+   <a class="descend" href="#publications" aria-label="Scroll to publications and patents"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></a>
   </figcaption>
  </figure>
 </section>

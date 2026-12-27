@@ -6,6 +6,8 @@
   const canvas=stage.querySelector('.protein');
   const full=document.querySelector('#stage-full');
   const idle=stage.querySelector('[data-spin]');
+  const intro=document.querySelector('#home .intro');
+  const portrait=matchMedia('(max-width:479px), (orientation:portrait)');
   const home=stage.querySelector('[data-home]');
   const fitting=stage.querySelector('[data-fit]');
   const looks=Array.from(stage.querySelectorAll('[data-look]'));
@@ -30,7 +32,52 @@
     return out;
   }
 
-  const vertex=`#version 300 es
+  // Both paths share the same material. With software rasterization, interpolate
+  // vertex lighting only in motion, then resolve the final image at full quality.
+  const lightModel=`
+uniform vec2 lens;
+float spec(vec3 n,vec3 d,float e){return pow(max(0.,dot(n,normalize(d))),e);}
+vec3 film(vec3 x){return sqrt(clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.));}
+vec3 illuminate(vec3 N,vec3 surface,vec3 position,float occlusion){
+ vec3 v=normalize(vec3(-position.xy,225.-position.z));
+ vec3 n=normalize(N);
+ vec3 r=reflect(-v,n);
+ float rim=1.-clamp(abs(dot(n,v)),0.,1.);
+ float fres=pow(rim,2.1);
+ float lit=occlusion;
+ float dz=smoothstep(-30.,25.,position.z);
+ vec3 up=normalize(vec3(-.51+.43*lens.x,.91+.32*lens.y,.86));
+ float wide=spec(n,up,1.3);
+ float soft=spec(n,up,6.);
+ float strip=spec(r,vec3(.95,.05,-.54),10.)+spec(r,vec3(.16,.69,-.83),13.);
+ float bottom=spec(r,vec3(.13,-.8,-.3),9.);
+ float back=spec(r,vec3(-.66,.03,-.49),11.);
+ float side=spec(n,vec3(.6,.38,-.35),2.);
+ float low=spec(n,vec3(.33,-.97,.45),3.);
+ float env=mix(smoothstep(-23.,22.,position.x-position.y),smoothstep(-24.,22.,surface.x+.27*surface.y),.36);
+ vec3 pearl=vec3(.915,.97,1.);
+ vec3 cobalt=vec3(.033,.13,1.),ice=vec3(.105,.78,1.),iris=vec3(.51,.135,1.);
+ float t=clamp(.35-.5*env+.58*(1.-dz)+.33*rim,0.,1.);
+ vec3 coat=mix(cobalt,iris,t);
+ float hilite=spec(r,vec3(-.4,.94,.18),46.);
+ float studio=spec(r,vec3(-.9,-.2,-.3),7.);
+ float beam=spec(r,vec3(.4,-.9,.2),14.);
+ vec3 fill=mix(coat,ice,.12+.8*clamp(env-.28+.55*soft,0.,1.));
+ vec3 glow=mix(ice,iris,t);
+ float vis=.07+.93*lit*lit;
+ float gloss=spec(r,up,15.);
+ vec3 d=fill*(.025+.58*wide+.56*soft+.14*side)+coat*.49*low;
+ vec3 l=pearl*(.08*soft+1.65*gloss+2.8*hilite)
+   +mix(cobalt,ice,.49)*2.25*strip+coat*1.6*bottom+1.37*ice*back
+   +.62*glow*studio+.42*coat*beam;
+ vec3 fresColor=mix(glow,pearl,fres*.68);
+ vec3 tone=(.66*d+.82*l)*vis+fres*(.78*fresColor+.22*glow)*(.86+1.06*lit);
+ tone*=.095+1.37*dz;
+ vec3 mist=mix(vec3(.045,.045,.165),vec3(.044,.14,.32),env);
+ vec3 color=mix(mist,film(tone),.3+.7*smoothstep(-27.,9.,position.z));
+ return pow(max(vec3(0.),color),vec3(1.34,1.32,1.085));
+}`;
+  const vertex=fast=>`#version 300 es
 precision highp float;
 layout(location=0) in vec3 point;
 layout(location=1) in vec3 normal;
@@ -38,69 +85,33 @@ layout(location=2) in float ao;
 uniform mat3 basis;
 uniform vec2 fit;
 uniform vec2 centre;
-out vec3 N;
-out vec3 surface;
 out vec3 position;
-out float occlusion;
+${fast?lightModel+'out vec3 shaded;':'out vec3 N; out vec3 surface; out float occlusion;'}
 void main(){
   vec3 local=point/128. - vec3(2.,-1.,2.);
-  surface=local;
   vec3 v=basis*local;
-  N=basis*normal;
   position=v;
-  occlusion=ao;
+  ${fast?'shaded=illuminate(basis*normal,local,v,ao);':'N=basis*normal; surface=local; occlusion=ao;'}
   float w=1.-v.z/225.;
   gl_Position=vec4(v.xy*fit-centre*w,-v.z/80.,w);
 }`;
-  const fragment=`#version 300 es
+  const fragment=fast=>`#version 300 es
 precision highp float;
-in vec3 N;
-in vec3 surface;
 in vec3 position;
-in float occlusion;
-uniform vec2 lens;
 uniform float cut;
 out vec4 frag;
-float spec(vec3 n,vec3 d,float e){return pow(max(0.,dot(n,normalize(d))),e);}
+${fast?'in vec3 shaded;':lightModel+'in vec3 N; in vec3 surface; in float occlusion;'}
 float grain(vec2 p){
  vec3 p3=fract(p.xyx*vec3(.1031,.103,.0973));
  p3+=dot(p3,p3.yzx+33.33);
  return fract((p3.x+p3.y)*p3.z)-.5;
 }
-vec3 film(vec3 x){return sqrt(clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.));}
 void main(){
- vec3 v=normalize(vec3(-position.xy,225.-position.z));
- vec3 n=normalize(N);
- vec3 r=reflect(-v,n);
- float rim=1.-max(0.,dot(n,v));
- float edge=rim*rim;
- float lit=occlusion;
- float dz=smoothstep(-30.,25.,position.z);
- vec3 up=normalize(vec3(-.52+.38*lens.x,.91+.25*lens.y,.8));
- float wide=spec(n,up,1.3);
- float soft=spec(n,up,6.);
- float key=spec(r,up,26.);
- float strip=spec(r,vec3(.95,.05,-.54),10.)+spec(r,vec3(.16,.69,-.83),13.);
- float bottom=spec(r,vec3(.13,-.8,-.3),9.);
- float back=spec(r,vec3(-.66,.03,-.49),11.);
- float side=spec(n,vec3(.6,.38,-.35),2.);
- float low=spec(n,vec3(.33,-.97,.45),3.);
  float border=position.x-.18*position.y-cut;
  if(border<0.)discard;
- vec3 base=mix(vec3(.095,.23,.88),vec3(.68,.78,.94),smoothstep(-20.,20.,surface.x));
- vec3 primary=vec3(.91,.97,1.);
- vec3 accents=vec3(.018,.21,1.);
- vec3 warm=vec3(.075,.094,.94);
- vec3 top=vec3(.16,.83,1.);
- vec3 diffuse=base*(.04+.4*wide+.35*soft)+(.075*low+.28*side)*accents;
- vec3 specular=primary*(.11*soft+2.*key)+accents*(2.3*strip+.26*low)+1.05*warm*bottom+1.25*top*back;
- vec3 bounce=mix(top,accents,.5+.45*n.x);
- vec3 color=(diffuse*(.03+.97*lit*lit)+specular*(.044+.956*lit*lit));
- color+=edge*(.41*bounce+.43*edge*top)*(.17+.83*lit);
- color*=.085+1.61*dz;
- color+=vec3(.27,1.35,2.8)*exp(-border*1.05);
- color=film(color)+.019*grain(gl_FragCoord.xy);
- frag=vec4(color,1.);
+ vec3 color=${fast?'shaded':'illuminate(N,surface,position,occlusion)'};
+ color+=vec3(.18,.84,1.15)*exp(-border*1.1);
+ frag=vec4(color+.014*grain(gl_FragCoord.xy),1.);
 }`;
   const atomVertex=`#version 300 es
 precision highp float;
@@ -152,8 +163,72 @@ void main(){
  frag=vec4(color,1.);
 }`;
 
-  let gl, ribbon, dots, hull;
-  function program(vs,fs){
+  // Soft background lights with parallax. Independent of the protein's atom data.
+  const dustVertex=`#version 300 es
+precision highp float;
+uniform vec2 lens;
+uniform float pixelScale;
+out vec4 shade;
+out float softness;
+float pick(float x){
+ vec3 p=fract(vec3(x,x+27.51,x+13.31)*vec3(.1031,.103,.0973));
+ p+=dot(p,p.yzx+19.19);
+ return fract((p.x+p.y)*p.z);
+}
+void main(){
+ float id=float(gl_VertexID);
+ float z=pick(id+.385);
+ float blur=pow(abs(z-.60)*1.64,3.);
+ vec2 xy=vec2(pick(id+1.),pick(id+.64))*2.30-1.15;
+ xy+=lens*(.031+.14*z*z);
+ float size=mix(.6,2.1,pick(id+5.603))+blur*9.8;
+ gl_PointSize=max(1.8,pixelScale*size);
+ gl_Position=vec4(xy,.999,1.);
+ float alpha=(.28+.66*pick(id-5.13))*(1.-blur*.87);
+ vec3 color=mix(vec3(.28,.56,1.),vec3(.80,.89,1.),pick(id-11.74));
+ shade=vec4(color,alpha);
+ softness=blur;
+}`;
+  const dustFragment=`#version 300 es
+precision highp float;
+in vec4 shade;
+in float softness;
+out vec4 frag;
+void main(){
+ vec2 d=gl_PointCoord*2.-1.;
+ float alpha=shade.a*exp(-dot(d,d)*(2.8+1.4*softness));
+ frag=vec4(shade.rgb*alpha,alpha);
+}`;
+  // A soft scattering pass uses a sparse sample of the existing chain coordinates.
+  const auraVertex=`#version 300 es
+precision highp float;
+layout(location=0) in vec4 atom;
+uniform mat3 basis;
+uniform vec2 fit;
+uniform vec2 centre;
+uniform float pixelScale;
+out vec4 shade;
+void main(){
+ vec3 v=basis*(atom.xyz/128.-vec3(2.,-1.,2.));
+ float w=1.-v.z/225.;
+ gl_Position=vec4(v.xy*fit-centre*w,.97*w,w);
+ gl_PointSize=min(220.,pixelScale*13./w);
+ vec3 light=mix(vec3(.22,.15,1.),vec3(.035,.76,1.),smoothstep(-20.,20.,v.x-v.y));
+ shade=vec4(light,.041+.113*smoothstep(-15.,22.,v.z));
+}`;
+  const auraFragment=`#version 300 es
+precision highp float;
+in vec4 shade;
+out vec4 frag;
+void main(){
+ vec2 d=gl_PointCoord*2.-1.;
+ float a=shade.a*exp(-dot(d,d)*4.8);
+ frag=vec4(a*shade.rgb,a);
+}`;
+
+  let gl, ribbon, quick, dots, hull, dust, aura;
+  let economy=false,light=false;
+  function program(vs,fs,shared){
     const p=gl.createProgram();
     for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
       const shader=gl.createShader(type);
@@ -163,7 +238,7 @@ void main(){
     }
     gl.linkProgram(p);
     if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
-    const vao=gl.createVertexArray();
+    const vao=shared||gl.createVertexArray();
     gl.bindVertexArray(vao);
     const u={};
     for(const name of ['fit','centre','basis','lens','cut','pixelScale'])u[name]=gl.getUniformLocation(p,name);
@@ -179,10 +254,11 @@ void main(){
   }
   function setup(mesh){
     const {pos,rgba,indices}=mesh;
-    ribbon=program(vertex,fragment);
+    ribbon=program(vertex(false),fragment(false));
     data(gl.ARRAY_BUFFER,pos);attribute(0,3,gl.SHORT,false,0,0);
     data(gl.ARRAY_BUFFER,rgba);attribute(1,3,gl.BYTE,true,4,0);attribute(2,1,gl.UNSIGNED_BYTE,true,4,3);
     data(gl.ELEMENT_ARRAY_BUFFER,indices);ribbon.count=indices.length;
+    if(economy)quick=program(vertex(true),fragment(true),ribbon.vao);
     hull=window.menDBounds;
     if(!hull || hull.length<3)throw Error('Missing frame');
     const bytes=Uint8Array.from(atob(window.menDAtoms),c=>c.charCodeAt(0));
@@ -190,6 +266,10 @@ void main(){
     dots=program(atomVertex,atomFragment);
     data(gl.ARRAY_BUFFER,bytes);attribute(0,4,gl.SHORT,false,8,0);
     dots.count=bytes.length/8;
+    aura=program(auraVertex,auraFragment);
+    attribute(0,4,gl.SHORT,false,8*21,0);
+    aura.count=Math.floor(bytes.length/(8*21));
+    dust=program(dustVertex,dustFragment);
     gl.bindVertexArray(null);
     gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
   }
@@ -210,7 +290,16 @@ void main(){
     const compact=w/h<1.45;
     const usableH=compact ? Math.min(.85*h,h-120*h/cssH) : .90*h;
     const usableW=compact ? w*.94 : w*.875;
-    const s=zoom*Math.min(usableW/(x1-x0+2.4),usableH/(y1-y0+2.4),Math.min(usableH,usableW)/47);
+    let s=zoom*Math.min(usableW/(x1-x0+2.4),usableH/(y1-y0+2.4),Math.min(usableH,usableW)/47);
+    let dx=0,dy=0;
+    if(!full.open){
+      // Fixed focal length at each viewport size. The silhouette may extend beyond the frame.
+      const vertical=portrait.matches;
+      const distance=vertical?Math.min(w*1.91/86,headroom*h*1.98/64):Math.min(.95*w/86,h*1.25/64);
+      s=distance*(vertical?1.08:1.25);
+      dx=vertical?.075:.36;
+      dy=vertical?1-1.34*headroom:.024;
+    }
     const cut=122*(sweep*sweep*(3-2*sweep)-.5);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     function bind(layer){
@@ -218,35 +307,57 @@ void main(){
       gl.useProgram(p);gl.bindVertexArray(vao);
       gl.uniformMatrix3fv(u.basis,false,mat);
       gl.uniform2f(u.fit,2*s/w,2*s/h);
-      gl.uniform2f(u.centre,s*(x0+x1)/w,s*(y0+y1)/h);
-      gl.uniform2f(u.lens,clamp(offsetX,-1,1),clamp(-offsetY,-1,1));
+      gl.uniform2f(u.centre,s*(x0+x1)/w-dx,s*(y0+y1)/h-dy);
+      gl.uniform2f(u.lens,clamp(lampX,-1,1),clamp(-lampY,-1,1));
       gl.uniform1f(u.cut,cut);
       if(u.pixelScale)gl.uniform1f(u.pixelScale,s);
     }
-    if(sweep<1){bind(ribbon);gl.drawElements(gl.TRIANGLES,ribbon.count,gl.UNSIGNED_SHORT,0)}
+    if(!full.open){
+      gl.disable(gl.DEPTH_TEST);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(dust.p);gl.bindVertexArray(dust.vao);
+      gl.uniform2f(dust.u.lens,lampX,-lampY);
+      gl.uniform1f(dust.u.pixelScale,w/cssW*clamp(cssW/1140,.86,1.6));
+      gl.drawArrays(gl.POINTS,0,Math.round(clamp(cssW*cssH/2400,125,860)));
+      bind(aura);gl.drawArrays(gl.POINTS,0,aura.count);
+      gl.disable(gl.BLEND);
+      gl.enable(gl.DEPTH_TEST);
+    }
+    if(sweep<1){bind(light?quick:ribbon);gl.drawElements(gl.TRIANGLES,ribbon.count,gl.UNSIGNED_SHORT,0)}
     if(sweep>0){bind(dots);gl.drawArrays(gl.POINTS,0,dots.count)}
   }
 
   let available=false,visible=false,starting=false,job=0,stamp=0,cssH=1,cssW=1;
+  let headroom=.45,lampX=0,lampY=0;
   let stopped=reduced.matches,drag=null,moved=false,tracked=false,changed=false;
   let zoom=1,zoomGoal=1,sweep=0,look=0,elapsed=0,originX=0,originY=0;
   let offsetX=0,offsetY=0,goalX=0,goalY=0,basis=identity,returnFocus=null;
   function initial(){
-    return cssW/cssH<1.45 ? rotate(identity,.42,2.64,.16) : rotate(identity,.12,1.27,.045);
+    return rotate(identity,.35,1.30,-.68);
   }
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w || !h)return;
-    const wasCompact=cssW/cssH<1.45;
     cssW=w;cssH=h;
+    if(!full.open){
+      headroom=clamp(intro.offsetTop/h,.22,.75);
+      const edge=intro.offsetLeft+intro.offsetWidth;
+      stage.style.setProperty('--copy-edge',edge+'px');
+      stage.style.setProperty('--copy-top',intro.offsetTop+'px');
+    }
     if(!available)return;
-    // Limit the work needed on high-density screens and full-screen monitors.
-    const dpr=Math.min(Math.max(devicePixelRatio || 1,1.32),2.45,2440/w,1950/h,Math.sqrt(3200000/(w*h)));
+    resolution((!stopped && !tracked) || Boolean(drag || pinchStart));
+    draw();
+  }
+  function resolution(moving){
+    light=moving&&economy;
+    const w=cssW,h=cssH;
+    const budget=light?680000:3200000;
+    const dpr=Math.min(Math.max(devicePixelRatio || 1,1.32),2.45,2440/w,1950/h,Math.sqrt(budget/(w*h)));
     const nx=Math.round(w*dpr),ny=Math.round(h*dpr);
     if(canvas.width!==nx || canvas.height!==ny){canvas.width=nx;canvas.height=ny}
-    if(!changed && !full.open && wasCompact!==(w/h<1.45))basis=initial();
     gl.viewport(0,0,nx,ny);
-    draw();
   }
   function draw(){paint(rotate(basis,offsetX,offsetY))}
   function freeze(){
@@ -264,23 +375,29 @@ void main(){
   function tick(now){
     job=0;
     if(!canRun()){stamp=0;return}
-    const dt=stamp?Math.min(55,now-stamp):16;
+    const dt=stamp?Math.min(economy?115:55,now-stamp):16;
     const idleMove=!tracked&&!drag&&!stopped;
     if(stamp&&idleMove&&dt<30&&look===sweep&&zoom===zoomGoal){schedule();return}
     stamp=now;
     // Hover takes control immediately. Holding still leaves a completely still image.
     if(idleMove){
       elapsed+=dt*.001;
-      goalX=.32*Math.sin(elapsed*.4);
+      goalX=.27*Math.sin(elapsed*.4);
       goalY=.13*Math.sin(elapsed*.56);
     }
     const k=1-Math.exp(-dt/94);
     function settle(from,to){return Math.abs(from-to)<.00033?to:from+(to-from)*k}
     offsetX=settle(offsetX,goalX);offsetY=settle(offsetY,goalY);
+    if(!stopped && !drag){
+      lampX=settle(lampX,goalX);lampY=settle(lampY,goalY);
+    }
     zoom=reduced.matches?zoomGoal:settle(zoom,zoomGoal);
     sweep=reduced.matches?look:sweep+clamp(look-sweep,-dt/560,dt/560);
+    const active=idleMove || (!stopped&&!drag&&(lampX!==goalX||lampY!==goalY)) || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep;
+    const moving=active || Boolean(drag || pinchStart);
+    if(economy && light!==moving)resolution(moving);
     draw();
-    if(idleMove || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep)schedule();
+    if(active)schedule();
     else stamp=0;
   }
   function label(el,value){el.title=value;el.setAttribute('aria-label',value)}
@@ -301,7 +418,7 @@ void main(){
   }
   function restore(){
     changed=false;tracked=false;drag=null;
-    basis=initial();offsetX=offsetY=goalX=goalY=elapsed=originX=originY=0;
+    basis=initial();offsetX=offsetY=goalX=goalY=elapsed=originX=originY=lampX=lampY=0;
     zoomGoal=1;sync();
   }
   function magnify(amount){zoomGoal=clamp(zoomGoal+amount,.75,2.75);sync()}
@@ -351,7 +468,7 @@ void main(){
   function follow(e){
     if(!available || stopped || drag || e.buttons || e.pointerType==='touch' || !canRun())return;
     if(!(e.target instanceof Element) || e.target.closest('button,.stage-actions,.representations'))return;
-    if(!full.open && !e.target.closest('#home')){release();return}
+    if(!full.open && !e.target.closest('#home,header.over-hero')){release();return}
     const [u,v]=aim(e);
     tracked=true;
     goalX=(u-originX)*1.12;
@@ -407,7 +524,7 @@ void main(){
   function end(e){
     fingers.delete(e.pointerId);
     if(pinchStart && fingers.size<2){
-      pinchStart=null;stage.classList.remove('held');
+      pinchStart=null;stage.classList.remove('held');schedule();
     }
     if(!drag || e.pointerId!==drag.id)return;
     if(moved){
@@ -453,7 +570,12 @@ void main(){
     if(starting || available || !window.DecompressionStream)return;
     starting=true;
     try{
-      if(!gl)gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
+      if(!gl){
+        const opts={alpha:true,powerPreference:'low-power'};
+        gl=canvas.getContext('webgl2',{...opts,antialias:true,failIfMajorPerformanceCaveat:true});
+        economy=!gl;
+        if(economy)gl=canvas.getContext('webgl2',{...opts,antialias:false});
+      }
       if(!gl)return fallback();
       const mesh=await window.menDGeometry();
       if(gl.isContextLost())return fallback();
@@ -469,7 +591,8 @@ void main(){
   canvas.addEventListener('webglcontextrestored',start);
   document.addEventListener('visibilitychange',schedule);
   for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',schedule);
-  new ResizeObserver(resize).observe(canvas);
+  const bounds=new ResizeObserver(resize);
+  bounds.observe(canvas);bounds.observe(intro);
   new IntersectionObserver(([entry])=>{
     visible=entry.isIntersecting;
     if(visible){

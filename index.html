@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>刘思奇 Siqi Liu · 上海交通大学 · 酶工程与计算结构生物学</title>
 <meta name="description" content="刘思奇，上海交通大学倪俊课题组博士研究生，研究酶的底物识别、构象变化与催化功能。个人主页收录研究方向、论文、专利及学术经历。">
-<meta name="theme-color" content="#f6f6f3">
+<meta name="theme-color" content="#030610">
 <meta name="color-scheme" content="light">
 <link rel="canonical" href="https://jouskkk.github.io/">
 <link rel="alternate" hreflang="zh-Hans" href="https://jouskkk.github.io/">
@@ -22,12 +22,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
 <link rel="apple-touch-icon" href="assets/touch.png">
-<link rel="stylesheet" href="assets/edition.css?v=7">
+<script>document.documentElement.classList.add('js')</script>
+<link rel="stylesheet" href="assets/edition.css?v=8">
+<link rel="stylesheet" href="assets/hero.css?v=8" media="screen">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "ProfilePage", "url": "https://jouskkk.github.io/", "inLanguage": "zh-CN", "mainEntity": {"@type": "Person", "name": "Siqi Liu", "alternateName": "刘思奇", "givenName": "Siqi", "familyName": "Liu", "jobTitle": "PhD student", "url": "https://jouskkk.github.io/", "sameAs": ["https://github.com/Jouskkk"], "affiliation": {"@type": "CollegeOrUniversity", "name": "Shanghai Jiao Tong University"}, "alumniOf": [{"@type": "CollegeOrUniversity", "name": "Jiangnan University"}, {"@type": "CollegeOrUniversity", "name": "Qilu University of Technology"}], "knowsAbout": ["Enzyme engineering", "Computational structural biology", "Synthetic biology"]}}</script>
-<script defer src="assets/profile.js?v=6"></script>
+<script defer src="assets/profile.js?v=8" onerror="document.documentElement.classList.remove('js')"></script>
 <script defer src="assets/geometry.js"></script>
 <script defer src="assets/atoms.js"></script>
-<script defer src="assets/cover.js"></script>
+<script defer src="assets/cover.js?v=8"></script>
 <script defer src="assets/structure.js?v=6"></script>
 </head>
 <body>
@@ -48,11 +50,10 @@
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
 </defs></svg>
 <a class="skip" href="#content">跳到正文</a>
-<header>
+<header class="over-hero">
  <div class="wrap bar">
   <a class="brand" href="#home" aria-label="刘思奇主页">
    <img src="assets/mark.svg" width="45" height="32" alt="">
-   <span lang="en">Enzyme Engineering<span class="slash">/</span>Structural Biology</span>
   </a>
   <nav id="nav" aria-label="主导航">
    <a href="#home" aria-current="location">首页</a>
@@ -70,21 +71,27 @@
 <main id="content" class="wrap">
 <section id="home" class="hero" aria-labelledby="name">
  <div class="intro">
+  <p class="discipline" lang="en">Enzyme engineering <span aria-hidden="true"></span> Structural biology</p>
   <h1 id="name"><span class="latin" lang="en">Siq<span>i</span> Liu</span> <span class="han" lang="zh-CN">刘思奇</span></h1>
   <div class="bio">
    <p class="affiliation">上海交通大学 · 博士研究生</p>
    <p class="lead">在倪俊课题组，我结合分子模拟与酶学实验，研究酶如何识别底物，以及构象变化如何影响催化。</p>
   </div>
+   <div class="shortcuts">
+    <a class="cv ink" href="Siqi-Liu-ZH.pdf" rel="noopener noreferrer" target="_blank">学术简历<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
+    <a class="gh ink" href="https://github.com/Jouskkk" rel="noopener noreferrer" target="_blank">GitHub<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
+   </div>
  </div>
  <figure class="cover">
   <div class="stage-frame">
    <div class="macro">
     <picture class="replica">
-     <source media="(max-width:640px)" srcset="assets/menD-narrow.webp">
-     <img src="assets/menD-wide.webp" fetchpriority="high" alt="枯草芽孢杆菌 MenD 蛋白 A 链，PDB 2X7J" width="1575" height="906">
+     <source media="(max-width:479px), (orientation:portrait)" srcset="assets/menD-narrow.webp?v=8">
+     <img src="assets/menD-wide.webp?v=8" fetchpriority="high" alt="枯草芽孢杆菌 MenD 蛋白 A 链，PDB 2X7J" width="1800" height="1125">
     </picture>
     <canvas class="protein" role="img" tabindex="-1" aria-label="MenD 三维模型。移动鼠标查看，按住拖动或用方向键旋转，空格暂停，Home 复位，回车放大。"></canvas>
     <div class="specimen"><span>MenD</span><i lang="la">Bacillus subtilis</i></div>
+    <div class="deck">
     <div class="representations" role="group" aria-label="结构表示方式">
      <button data-look="ribbon" type="button" aria-pressed="true">丝带</button>
      <button data-look="atoms" type="button" aria-pressed="false">原子</button>
@@ -103,17 +110,15 @@
      <button type="button" data-near="in" aria-label="放大"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
      <button type="button" data-fit aria-haspopup="dialog" aria-label="展开三维模型"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-expand"/></svg><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
     </div>
+    </div>
    </div>
   </div>
   <figcaption>
-   <div class="shortcuts">
-    <a class="cv ink" href="Siqi-Liu-ZH.pdf" rel="noopener noreferrer" target="_blank">学术简历<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
-    <a class="gh ink" href="https://github.com/Jouskkk" rel="noopener noreferrer" target="_blank">GitHub<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
-   </div>
    <div class="inscription">
-    <a class="caption" href="https://www.rcsb.org/structure/2X7J" rel="noopener noreferrer" target="_blank" aria-label="MenD · PDB 2X7J">PDB 2X7J<span class="sep"> / </span><span class="pdb">A 链</span></a>
-    <a href="#research" data-expand class="focus-link" aria-haspopup="dialog"><span class="full-label">结构与研究</span><span class="short-label">结构解读</span> <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-expand"/></svg></a>
+    <a href="#research" data-expand class="focus-link" aria-haspopup="dialog" aria-label="MenD 结构解读与研究出处"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-orbit"/></svg><span lang="en">MenD</span><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
+    <a class="caption" href="https://www.rcsb.org/structure/2X7J" rel="noopener noreferrer" target="_blank" aria-label="MenD · PDB 2X7J">PDB 2X7J<span class="sep">/</span><span class="pdb">A 链</span></a>
    </div>
+   <a class="descend" href="#publications" aria-label="向下查看论文与专利"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-down"/></svg></a>
   </figcaption>
  </figure>
 </section>
