@@ -311,6 +311,7 @@ html[lang=en] .lead{line-height:1.66;letter-spacing:0}
 :root[data-finish]{--ice:var(--tone3);--rim:var(--tone2)}
 .finish{position:relative;margin-right:clamp(7px,1vw,20px)}
 .finish [data-colors]{display:grid;place-items:center;width:42px;height:44px;border-radius:50%}
+.finish [data-colors]:focus-visible{outline-offset:-3px}
 .finish [data-colors] span,.finishes i{
  width:19px;height:19px;border-radius:50%;
  display:block;background:radial-gradient(ellipse at 34% 24%,#fff 0%,var(--sample1,var(--tone3)) 23%,var(--sample2,var(--tone1)) 66%,#080d21 88%);
