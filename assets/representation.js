@@ -1,5 +1,5 @@
 /* MenD 2X7J A. Shared cameras, palettes and transitions in molecular coordinates.
-   The mesh and atom positions are fixed. The phase range is ribbon 0, atoms 1, surface 2. */
+   0 ribbon, 1 atoms, 2 molecular surface, 3 Coulombic surface, 4 dispersed particles. */
 window.menDView=(()=>{
   'use strict';
   let bytes=null;
@@ -165,12 +165,146 @@ window.menDView=(()=>{
     frag=vec4(light,1.);
   }`;
 
+  // Both passes sample the same object-space front. No frame counter or random
+  // state is used: any scroll position resolves to exactly one configuration.
+  const transport=`
+  float wave(vec3 q){
+    return 2.7*sin(dot(q,vec3(.11,.18,-.17)))+1.5*sin(dot(q,vec3(-.25,.09,.26)));
+  }
+  float releaseTime(vec3 q){
+    float lane=dot(q,vec3(.55,.78,.21))+wave(q)+1.2*sin(q.z*.82+q.y*.61);
+    return clamp(.388-lane*.0094,.065,.77);
+  }
+  vec3 potentialColor(float value){
+    // Fixed diverging scale, independent of the decorative palette.
+    vec3 pole=value<0.?vec3(.93,.106,.205):vec3(.045,.255,.97);
+    return mix(vec3(.975,.968,1.),pole,abs(value));
+  }`;
+
+  // Every particle starts on a real vertex of the molecular surface. Once
+  // released, its motion is graphic, not a molecular dynamics simulation.
+  const sparkVertex=`#version 300 es
+  precision highp float;
+  precision highp int;
+  layout(location=0) in vec3 point;
+  layout(location=1) in vec3 normal;
+  layout(location=2) in float ao;
+  layout(location=3) in float potential;
+  uniform mat3 basis;
+  uniform vec2 fit;
+  uniform vec2 centre;
+  uniform float reveal;
+  uniform float pixelScale;
+  uniform float parallel;
+  uniform float resolution;
+  uniform vec2 sway;
+  uniform float charged;
+  out vec4 shade;
+  out float flare;
+  ${transport}
+  ${color}
+  vec3 random3(uint seed){
+    uvec3 v=uvec3(seed,seed+913u,seed+44373u);
+    v^=v>>16;
+    v*=0x7feb352du;
+    v^=v>>15;
+    v*=0x846ca68bu;
+    v^=v>>16;
+    return vec3(v)/4294967296.;
+  }
+  void main(){
+    vec3 q=point/128.-vec3(2.,-1.,2.);
+    float start=releaseTime(q);
+    float age=reveal-3.-start;
+    if(age<-.027){
+      gl_Position=vec4(0.,0.,2.,1.);
+      gl_PointSize=1.;shade=vec4(0.);flare=0.;return;
+    }
+    vec3 rnd=random3(uint(gl_VertexID)+37u);
+    vec3 scatter=random3(uint(gl_VertexID)+80213u);
+    float t=clamp(age/(1.-start),0.,1.);
+    float flight=t*(.58+1.42*t-t*t);
+    vec3 v=basis*q;
+    vec3 n=basis*normal;
+    float facing=.42+.58*max(n.z,0.);
+    vec3 dir=normalize(v+vec3(.002,.003,.007));
+    // Fine spray first, then curling, widening streams in view space.
+    vec3 wind=(.82*dir+.38*n+(rnd-.5)*.94);
+    v+=wind*(3.+22.*scatter.x)*smoothstep(0.,.44,t);
+    float curl=.032*v.y-.013*v.z+.64*scatter.z;
+    float theta=flight*(1.26+curl+.6*rnd.y);
+    float c=cos(theta),s=sin(theta);
+    v.xy=mat2(c,s,-s,c)*v.xy;
+    v+=flight*(vec3(29.,13.,4.)*(rnd.z-.3)+wind*(8.+67.*scatter.y*scatter.y));
+    v.xy+=flight*vec2(12.*sin(v.y*.069+.061*v.z),11.*cos(v.x*.062+.04*v.z));
+    v.y+=v.x*.14*flight;
+    // Material peels off in two streams, with diffuse spray between them.
+    float trail=rnd.z;
+    float arm=q.x+.47*q.y>0.?0.:3.14159265;
+    float u=pow(scatter.x,.82);
+    float filament=floor(rnd.y*7.)/7.-.43;
+    float width=.046+.99*trail*trail*trail;
+    float r=6.+u*58.+21.*trail*trail;
+    float phi=arm+4.96-5.36*u+.35*filament+.065*sin(16.*u+filament*4.);
+    phi+=.55*(1.-flight)+width*(scatter.y-.5)*4.;
+    float z=5.*sin(3.*phi+u*3.)+(rnd.x-.5)*(5.+49.*trail*trail);
+    vec2 disk=vec2(r*cos(phi),r*sin(phi)*.64+z*.55);
+    vec2 tilt=mat2(.835,.55,-.55,.835)*disk;
+    float thread=1.-smoothstep(.06,.30,trail);
+    vec3 plume=vec3(tilt,.78*z-12.*sin(phi))*.91+(.155-.126*thread)*(basis*q);
+    vec2 cs=cos(sway*1.5),sn=sin(sway*1.5);
+    plume.xz=mat2(cs.x,-sn.x,sn.x,cs.x)*plume.xz;
+    plume.yz=mat2(cs.y,sn.y,-sn.y,cs.y)*plume.yz;
+    float catchUp=smoothstep(.0,1.,t);
+    v=mix(v,plume,catchUp*.976);
+    float depth=smoothstep(-50.,52.,v.z);
+    float w=1.-(1.-parallel)*clamp(v.z,-100.,85.)/225.;
+    gl_Position=vec4(v.xy*fit-centre*w,clamp(-v.z/80.,-.988*w,.988*w),w);
+    float bright=pow(scatter.z,6.);
+    float strength=smoothstep(-.027,.0001,age);
+    float initial=(.45+.64*ao)*facing;
+    float fade=mix(initial,.30+.68*depth,smoothstep(0.,.22,t));
+    float size=mix(1.35,3.1,rnd.x)+bright*3.4;
+    flare=smoothstep(.83,.97,scatter.z)*smoothstep(.09,.52,t);
+    gl_PointSize=clamp(resolution*size*(.83+.36*depth)*(1.+1.55*flare),1.,32.);
+    vec3 tone=mix(tones[1],tones[2],.02+.64*depth);
+    tone=mix(tone,tones[3],smoothstep(.23,.85,u)*.74);
+    tone=mix(tone,tones[1],.74*(1.-smoothstep(.15,.6,trail))*step(2.,arm));
+    tone=mix(tone,tones[3],.48*thread);
+    tone=mix(tone,tones[5],bright*.48);
+    if(scatter.z>.985)tone=tones[4];
+    vec3 before=mix(tones[3],potentialColor(potential),charged);
+    vec3 light=mix(mix(before,tones[5],.58),tone,smoothstep(.0,.44,t));
+    float spark=1.-smoothstep(.002,.076,age);
+    float alpha=(.21+.51*scatter.y+.46*bright+.74*spark)*strength*fade;
+    alpha*=mix(1.,(.42+.76*u)*(.8+.41*thread),catchUp);
+    shade=vec4(light,alpha);
+  }`;
+  const sparkFragment=`#version 300 es
+  precision highp float;
+  in vec4 shade;
+  in float flare;
+  out vec4 frag;
+  void main(){
+    vec2 st=gl_PointCoord*2.-1.;
+    float rr=dot(st,st);
+    if(rr>1.)discard;
+    float spread=1.+1.55*flare;
+    float core=exp(-rr*4.6*spread*spread);
+    float a=shade.a*(core+(.115+.064*flare)*exp(-rr*2.14));
+    frag=vec4(shade.rgb*a,a);
+  }`;
+
   // The surface pass uses the same camera transform as dots and ribbon.
   const surfaceVertex=detail=>`#version 300 es
   precision highp float;
   layout(location=0) in vec3 point;
   layout(location=1) in vec3 normal;
   layout(location=2) in float ao;
+  layout(location=3) in float potential;
+  uniform float charged;
+  uniform float parallel;
+  ${transport}
   ${detail?turns+'uniform vec2 scale;':'uniform mat3 basis; uniform vec2 fit; uniform vec2 centre;'}
   ${field}
   out vec3 position;
@@ -178,6 +312,7 @@ window.menDView=(()=>{
   out float accessibility;
   out float edge;
   out float tone;
+  out vec3 fieldState;
   void main(){
     vec3 q=point/128.-vec3(2.,-1.,2.);
     mat3 frame=${detail?'viewBasis()':'basis'};
@@ -186,8 +321,11 @@ window.menDView=(()=>{
     position=v;
     accessibility=ao;
     edge=skin(q);
+    float lane=dot(q,vec3(.55,.78,.21))+wave(q);
+    float volts=reveal-2.-clamp(.455+lane*.01055,.12,.88);
+    fieldState=vec3(potential,smoothstep(-.116,.116,volts)*charged,reveal-3.-releaseTime(q));
     tone=smoothstep(-24.,29.,dot(q,vec3(.39,.67,-.38)));
-    float w=${detail?'1.':'1.-v.z/225.'};
+    float w=${detail?'1.':'1.-(1.-parallel)*v.z/225.'};
     gl_Position=vec4(${detail?'v.xy*scale':'v.xy*fit-centre*w'},-v.z/80.,w);
   }`;
   const surfaceFragment=detail=>`#version 300 es
@@ -197,13 +335,16 @@ window.menDView=(()=>{
   in float accessibility;
   in float edge;
   in float tone;
+  in vec3 fieldState;
+  uniform float parallel;
+  ${transport}
   ${detail?'const vec2 lens=vec2(0.);':'uniform vec2 lens;'}
   ${color}
   out vec4 frag;
   void main(){
-    if(edge<0.)discard;
+    if(edge<0. || fieldState.z>=0.)discard;
     vec3 n=normalize(normalView);
-    vec3 v=${detail?'vec3(0.,0.,1.)':'normalize(vec3(-position.xy,225.-position.z))'};
+    vec3 v=${detail?'vec3(0.,0.,1.)':'normalize(vec3(-(1.-parallel)*position.xy,225.-(1.-parallel)*position.z))'};
     vec3 key=normalize(vec3(-.53+.27*lens.x,.87+.24*lens.y,.74));
     float lit=clamp(dot(n,key)*.63+.37,0.,1.);
     float shine=pow(max(0.,dot(n,normalize(key+v))),21.);
@@ -227,8 +368,30 @@ window.menDView=(()=>{
     vec3 border=mix(tones[3],tones[5],.18+.82*line);
     light=mix(light,tones[2],band*.30);
     light+=border*(.39*band+.82*line)*(.59+.54*depth);
+    if(fieldState.y>0.){
+      vec3 pigment=potentialColor(fieldState.x);
+      float form=(.50+.60*lit)*(.26+.77*ao)*(.76+.3*depth);
+      vec3 electro=pigment*form+vec3(.22*shine+.105*fill+.10*rim+.06*bounce)*(.29+.71*ao);
+      light=mix(light,electro,fieldState.y);
+      light+=.36*fieldState.y*(1.-fieldState.y)*(.7+.3*ao);
+    }
+    float dissolve=1.-smoothstep(.001,.032,-fieldState.z);
+    light=mix(light,tones[5],.86*dissolve)+.36*dissolve*tones[3];
     frag=vec4(light,1.);
   }`;
-  return {atomData,field,ribbon,turns,atomVertex,atomFragment,surfaceVertex,surfaceFragment,
+  // Optional field, bound once per WebGL context to the SES vertex array.
+  async function attachField(gl,layer,current){
+    const values=await window.menDGeometry('potential');
+    if(!current()||gl.isContextLost())return false;
+    gl.bindVertexArray(layer.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER,values,gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(3);
+    gl.vertexAttribPointer(3,1,gl.BYTE,true,0,0);
+    gl.bindVertexArray(null);
+    layer.charged=true;
+    return true;
+  }
+  return {sway:[0,0],get dock(){return [3.22+this.sway[1],.07+this.sway[0],.86]},attachField,sparkVertex,sparkFragment,atomData,field,ribbon,turns,atomVertex,atomFragment,surfaceVertex,surfaceFragment,
     color,get tones(){return tones},control,progress:0};
 })();

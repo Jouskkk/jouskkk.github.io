@@ -1,5 +1,5 @@
 /* PDB 2X7J A. The cover and the detail view share each mesh download.
-   PyMOL ribbon first, then the outer ChimeraX SES. Both use 1/128 Å coordinates. */
+   PyMOL ribbon first, then the ChimeraX SES and its signed Coulombic field. Both use 1/128 Å coordinates. */
 window.menDGeometry = (() => {
   'use strict';
   const pending=new Map();
@@ -7,6 +7,12 @@ window.menDGeometry = (() => {
     const compressed = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
     const data = await new Response(stream).arrayBuffer();
+    if(shell==='potential'){
+      if(data.byteLength!==53904)throw Error('Invalid 2X7J field');
+      const values=new Int8Array(data);
+      if(!values.includes(-127)||!values.includes(127)||values.includes(-128))throw Error('Invalid ESP scale');
+      return values;
+    }
     const [nv,count] = new Uint32Array(data,0,2);
     if (nv!==(shell?53904:50138) || count!==(shell?323460:278220) || data.byteLength!==8+nv*10+count*2) throw Error('Invalid 2X7J mesh');
     const pos = new Int16Array(nv*3), rgba = new Uint8Array(nv*4);
@@ -33,12 +39,13 @@ window.menDGeometry = (() => {
   }
   return function(shell=false){
     if(pending.has(shell))return pending.get(shell);
-    const key=shell?'showMenDSurface':'showMenD';
+    const esp=shell==='potential';
+    const key=esp?'showMenDPotential':shell?'showMenDSurface':'showMenD';
     const task=new Promise((resolve,reject)=>{
       if(!window.DecompressionStream)throw Error('DecompressionStream unavailable');
       const script=document.createElement('script');
       window[key]=text=>{delete window[key];resolve(unpack(text,shell))};
-      script.src=shell?'assets/menD-surface.js':'assets/mend.js';
+      script.src=esp?'assets/menD-potential.js':shell?'assets/menD-surface.js':'assets/mend.js';
       if(shell)script.fetchPriority='low';
       script.onload=script.onerror=()=>{
         if(window[key]){delete window[key];reject(Error('2X7J mesh unavailable'))}

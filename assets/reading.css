@@ -205,3 +205,155 @@ footer .top{color:var(--ice)}
 @media(max-width:640px) and (max-height:820px){
  .plate{padding-top:28px}
 }
+
+/* The last two sections reserve space only while the scroll model is enabled. */
+.stage-frame .scene.linked::after{opacity:var(--veil,1)}
+.charge-frame{width:100%;min-width:0}
+.charge-view{pointer-events:none}
+.charge-key{
+ display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;
+ color:#cfdef5;text-align:left;width:max-content;max-width:100%;min-height:44px;
+ font-size:clamp(12px,.97vw,16px);letter-spacing:-.015em
+}
+.charge-key>span:first-child{display:inline-flex;gap:.54em;align-items:center}
+.charge-key .ic{color:var(--ice);transition:transform .24s}
+.charge-key:hover .ic{transform:scale(1.16)}
+.charge-key:hover{color:var(--ice)}
+.journey:not(:has(.with-potential)) .charge-key{visibility:hidden}
+.esp-detail{margin-top:14px}
+@media(min-width:801px){
+ .journey #about{
+  min-height:calc(100svh - var(--head));padding-block:min(6.6svh,var(--pad));align-items:center
+ }
+ .journey #about .left{
+  display:flex;align-items:center;align-content:center;align-self:center;flex-wrap:wrap;
+  gap:10px 20px;justify-content:space-between
+ }
+ .journey #about .left .section-mark{flex-basis:100%;margin-bottom:clamp(3px,1svh,18px)}
+ .journey #about .left>.ink{margin-top:0}
+ .journey #about .left::before,.journey #contact .left::before{display:none}
+ .charge-frame{flex-basis:100%}
+ .charge-view{width:100%;height:clamp(245px,min(51svh,34vw),615px);margin-top:min(2svh,24px)}
+ .journey #contact{
+  min-height:calc(100svh - var(--head) - clamp(77px,7vw,130px));align-content:center;
+  border-color:transparent;gap:clamp(22px,3svh,48px) var(--gutter);padding-block:clamp(60px,8svh,134px)
+ }
+ .journey #contact::before{left:auto;right:0;width:calc(66% - var(--gutter));background:linear-gradient(90deg,var(--ice),var(--rule) 15%)}
+ .journey #contact .left,.journey #contact .invitation{grid-column:2}
+ .journey #contact .invitation{position:relative;isolation:isolate}
+ .journey #contact::after{
+  content:"";position:absolute;inset:0 -4vw 0 34%;pointer-events:none;z-index:-1;
+  background:radial-gradient(ellipse closest-side,#030610dd 31%,#0306108c 76%,transparent)
+ }
+ .journey #contact h2{font-size:clamp(40px,4.4vw,88px)}
+}
+@media(min-width:801px) and (max-width:960px){
+ .journey #contact{column-gap:4%}
+ .journey #contact::before{width:58%}
+ .charge-key{gap:3px 12px}
+ .charge-key>span:first-child{width:100%}
+ .journey #about .left{gap:5px 12px}
+}
+@media(max-width:800px){
+ .charge-frame{flex-basis:100%}
+ .charge-key{justify-content:space-between;margin-inline:auto;width:100%}
+ .charge-view{height:clamp(175px,min(43svh,86vw),465px);margin-top:9px}
+ .charge-key .esp-scale{font-size:11px}
+ .journey #about .left{gap:10px 14px;margin-bottom:36px}
+ .journey #about .timeline{
+  --cap:linear-gradient(transparent var(--cut,-26px),#000 calc(var(--cut,-26px) + 24px));
+  -webkit-mask-image:var(--cap);mask-image:var(--cap)
+ }
+ .journey #about .timeline,.journey #contact .invitation,.journey #contact .left,.journey+footer{isolation:isolate;position:relative}
+ .journey #about .timeline::before,.journey #contact .invitation::before,.journey #contact .left::before,.journey+footer::before{
+  content:"";position:absolute;z-index:-1;inset:-34px -4vw;pointer-events:none;
+  background:linear-gradient(transparent,#030610d6 30px,#030610d3 calc(100% - 30px),transparent)
+ }
+ .journey #contact{
+  display:flex;flex-direction:column;justify-content:flex-end;min-height:calc(100svh - var(--head) - 78px);
+  padding-top:clamp(138px,38svh,500px);padding-bottom:clamp(29px,6svh,90px);border:0
+ }
+ .journey #contact::before{display:none}
+ .journey #contact .left{margin-bottom:22px}
+ .journey #contact h2{font-size:clamp(34px,6.1vw,52px)}
+}
+@media(max-width:640px){
+ .journey #contact{min-height:calc(100svh - var(--head) - 117px);padding-top:clamp(115px,32svh,380px)}
+}
+@media(max-width:390px){
+ .charge-key{gap:2px 12px}
+ .charge-key .esp-scale i{width:48px}
+}
+
+/* Wide screens have room to keep one model in sight from Research to Contact. */
+.journey.carry #research{z-index:2}
+.journey.carry .exhibit .viewport{transform-origin:50% var(--mid-dock,50%);transform:translateY(var(--lift,0)) scale(var(--mag-dock,1));opacity:var(--look-through,1)}
+.journey.carry .exhibit.docked .viewport{visibility:hidden;pointer-events:none}
+.journey.carry .exhibit.docked :is(.model,.drag-note){visibility:hidden}
+.journey.carry #about{
+ grid-template-rows:auto auto;align-content:center;row-gap:clamp(28px,4svh,52px);
+ border-color:transparent;padding-block:clamp(38px,7.2svh,110px)
+}
+.journey.carry #about::before{
+ left:auto;right:0;width:calc(66% - var(--gutter));
+ background:linear-gradient(90deg,var(--ice),var(--rule) 15%)
+}
+.journey.carry #about .left{grid-column:2;position:static;isolation:auto}
+.journey.carry #about .timeline{grid-column:2}
+.journey.carry .charge-frame{position:absolute;top:min(50%,calc(50svh - var(--head)/2 + 27px));left:0;width:34%;transform:translateY(-50%)}
+.journey.carry .charge-key{
+ position:absolute;left:0;bottom:calc(100% + 12px);opacity:var(--label,0);
+ transform:translateY(var(--rise,0));justify-content:center;width:100%;text-align:center
+}
+.journey.carry .charge-view{height:auto;width:100%;max-height:max(128px,calc(100svh - var(--head) - 97px));aspect-ratio:1;margin:0}
+@media(max-width:960px){
+ .journey.carry .charge-frame{width:38%}
+ .journey.carry #about::before{width:58%}
+ .journey.carry .charge-key>span:first-child{justify-content:center}
+}
+
+/* The two translated elements are presentations of the same model. Never
+   compensate for their movement by changing the user's scroll position. */
+.exhibit,.charge-frame{overflow-anchor:none}
+
+/* Keep the potential scale beside the title in a compact dialog. */
+@media(max-width:800px), (max-height:550px){
+ .struct-info{position:relative}
+ .struct-info .esp-detail{position:absolute;top:7px;right:0;margin:0;line-height:1}
+ .esp-detail .esp-scale{font-size:11px;gap:.4em}
+ .esp-detail .esp-scale i{width:42px}
+}
+@media(max-width:364px){
+ .esp-detail .esp-scale{gap:.3em}
+ .esp-detail .esp-scale i{width:34px}
+}
+@media(max-height:550px) and (min-width:640px){
+ .struct-info .links{padding-top:.35em;margin-top:.6em}
+ .struct-info .note{margin-top:.55em}
+}
+
+/* The luminous particles fall behind the reading column. Screen coordinates
+   come from the same grid as the type, including the tablet breakpoint. */
+@media(min-width:801px){
+ .stage-frame .scene.linked::before{
+  --copy:calc(var(--edge) + .34 * var(--wide) + var(--gutter) - 5px);
+  content:"";position:absolute;z-index:1;inset:0;pointer-events:none;
+  opacity:calc(1 - var(--veil,1));
+  background:linear-gradient(90deg,transparent calc(var(--copy) - min(11vw,154px)),#070e21c9 var(--copy),#050a18b5)
+ }
+ .journey+footer{isolation:isolate}
+ .journey+footer::before{
+  content:"";position:absolute;inset:-44px -4vw 0;z-index:-1;pointer-events:none;
+  background:linear-gradient(transparent,#030610da 44px,#040815e0)
+ }
+}
+@media(min-width:801px) and (max-width:960px){
+ .stage-frame .scene.linked::before{--copy:calc(var(--edge) + .42 * var(--wide) - 5px)}
+}
+@media(max-width:800px){
+ .journey .charge-key{position:relative;isolation:isolate}
+ .journey .charge-key::before{
+  content:"";position:absolute;inset:-16px -3vw;z-index:-1;pointer-events:none;
+  background:radial-gradient(ellipse 68% 64%,#030610dc 26%,#030610a2 68%,transparent)
+ }
+}

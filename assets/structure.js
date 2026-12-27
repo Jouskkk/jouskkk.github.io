@@ -93,7 +93,7 @@
     const vao=gl.createVertexArray();
     gl.bindVertexArray(vao);
     const u={};
-    for(const key of ['rotation','scale','turns','reveal','pixelScale'])u[key]=gl.getUniformLocation(program,key);
+    for(const key of ['rotation','scale','turns','reveal','pixelScale','charged'])u[key]=gl.getUniformLocation(program,key);
     u.tones=gl.getUniformLocation(program,'tones[0]');
     return {program,vao,u,count};
   }
@@ -113,6 +113,11 @@
       meshBuffers(mesh);gl.bindVertexArray(null);
       surface=layer;shown=-1;
       draw();
+      try{
+        if(await view.attachField(gl,layer,()=>ready&&layer===surface)){
+          shown=-1;draw();
+        }
+      }catch(error){console.warn('MenD · detail field unavailable',error)}
     }catch(error){console.warn('MenD · detail surface unavailable',error)}
   }
   function load(mesh){
@@ -131,23 +136,29 @@
     if(!ready)return;
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const scale=zoom/(48*Math.max(1,ratio));
-    const amount=Math.min(picked??view.progress,surface?2:1);
+    const amount=Math.min(picked??view.progress,surface?.charged?3:surface?2:1);
     if(shown!==amount){
       const active=Math.round(amount);
-      const next=(active+1)%(surface?3:2);
+      const next=(active+1)%(surface?.charged?4:surface?3:2);
       shown=amount;
       host.classList.toggle('atoms',active===1);
       host.classList.toggle('surface',active===2);
-      host.dataset.next=['ribbon','atoms','surface'][next];
-      const title=(zh?['查看丝带模型','查看原子模型','查看分子表面']:['Show ribbon','Show atoms','Show molecular surface'])[next];
+      host.dataset.next=['ribbon','atoms','surface','potential'][next];
+      dialog.querySelector('.esp-detail').hidden=amount<2.9||!surface?.charged;
+      const title=(zh?['查看丝带模型','查看原子模型','查看分子表面','查看静电势表面']:['Show ribbon','Show atoms','Show molecular surface','Show electrostatic potential'])[next];
       swap.title=title;swap.setAttribute('aria-label',title);
     }
+    const origin=[2.7+.18*orbit,.5+.62*orbit,.6+.12*orbit];
+    const blend=dialog.open||!document.querySelector('main.carry')?0:Math.min(1,Math.max(0,(view.progress-2)*1.3));
+    const dock=view.dock;
+    const angles=origin.map((v,i)=>v+(dock[i]-v)*blend);
     function bind({program,vao,u}){
       gl.useProgram(program);gl.bindVertexArray(vao);
       gl.uniform2f(u.scale,scale,scale*ratio);
-      gl.uniform3f(u.turns,2.7+.18*orbit,.5+.62*orbit,.6+.12*orbit);
+      gl.uniform3f(u.turns,...angles);
       gl.uniformMatrix3fv(u.rotation,false,rotation);
       gl.uniform1f(u.reveal,amount);
+      if(u.charged)gl.uniform1f(u.charged,surface?.charged?1:0);
       gl.uniform3fv(u.tones,view.tones);
       if(u.pixelScale)gl.uniform1f(u.pixelScale,canvas.width*scale*.5);
     }
@@ -162,7 +173,7 @@
   // After a drag, keep the chosen angle but let the surface follow the page.
   function followPage(){
     scrollFrame=0;
-    if(!ready||!visible||playing||dialog.open||document.hidden||
+    if(!ready||!visible||playing||dialog.open||original.closest('.docked')||document.hidden||
        reduced.matches||backdrop.classList.contains('stopped'))return;
     const rect=canvas.getBoundingClientRect();
     const next=manual?orbit:Math.max(-1,Math.min(1,(innerHeight-rect.top-rect.bottom)/(innerHeight+rect.height)));
@@ -191,6 +202,8 @@
       rotation[i+1]=cy*y-sy*t;
       rotation[i+2]=sy*y+cy*t;
     }
+    view.inspectRotation=rotation;
+    if(dialog.open)window.dispatchEvent(new Event('mend-turn'));
     draw();
   }
   function tick(time){
@@ -214,7 +227,7 @@
     zoomIn.disabled=zoom>=2.5;zoomOut.disabled=zoom<=.75;
     host.style.setProperty('--mag',zoom);draw();
   }
-  function home(){stop();orbit=0;manual=true;picked=null;rotation=identity();setZoom(1)}
+  function home(){stop();orbit=0;manual=true;picked=null;rotation=identity();view.inspectRotation=rotation;setZoom(1)}
   let stillOnly=false,detailRequested=false;
   function detail(){
     if(detailRequested||!stillOnly||!dialog.open)return;
@@ -254,7 +267,9 @@
     if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
     e.preventDefault();
     if(dialog.open)return;
-    opener=el;start();
+    opener=el;
+    if(el.classList.contains('charge-key'))picked=3;
+    start();
     original.style.height=host.getBoundingClientRect().height+'px';
     dialog.querySelector('.large-view').appendChild(host);
     dialog.showModal();dialog.scrollTop=0;detail();
@@ -264,6 +279,7 @@
   close.addEventListener('click',()=>dialog.close());
   dialog.addEventListener('close',()=>{
     stop();original.appendChild(host);original.style.height='';
+    if(opener?.classList.contains('charge-key'))picked=null;
     setZoom(1);document.documentElement.classList.remove('modal-open');
     size();opener?.focus({preventScroll:true});
   });
@@ -273,7 +289,7 @@
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()});
   canvas.addEventListener('webglcontextrestored',prepare);
   swap.addEventListener('click',()=>{
-    const next=(Math.round(shown)+1)%(surface?3:2);
+    const next=(Math.round(shown)+1)%(surface?.charged?4:surface?3:2);
     picked=next===view.progress?null:next;
     draw();
   });
@@ -307,10 +323,15 @@
     update();
   }).observe(host);
   window.addEventListener('mend-view',()=>{
-    // A local preview ends when it meets the scroll state or the reader leaves the model.
-    if(!dialog.open && (!visible || picked===view.progress))picked=null;
+    // Manual previews last until the next change of scroll phase. The
+    // inspector must not keep turning unseen after the particle handoff.
+    if(!dialog.open){
+      picked=null;
+      if(playing&&view.progress>=3)stop();
+    }
     scroll();
   });
+  window.addEventListener('mend-sway',()=>{if(visible&&!dialog.open&&!original.closest('.docked'))draw()});
   window.addEventListener('mend-color',()=>{if(visible)draw()});
   document.addEventListener('visibilitychange',update);
   reduced.addEventListener('change',()=>{if(reduced.matches)stop()});

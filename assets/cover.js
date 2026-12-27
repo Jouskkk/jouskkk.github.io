@@ -18,6 +18,10 @@
   const fitting=stage.querySelector('[data-fit]');
   const looks=Array.from(stage.querySelectorAll('[data-look]'));
   const mode=stage.querySelector('.representations');
+  const espChip=stage.querySelector('.esp-chip');
+  const chargeFrame=document.querySelector('.charge-frame');
+  const chargeView=chargeFrame.querySelector('.charge-view');
+  const timeline=chapters[2].querySelector('.timeline');
   const near=stage.querySelector('[data-near="in"]');
   const far=stage.querySelector('[data-near="out"]');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -112,6 +116,7 @@ void main(){
 precision highp float;
 uniform vec2 lens;
 uniform float pixelScale;
+uniform float reveal;
 out vec4 shade;
 out float softness;
 ${view.color}
@@ -131,7 +136,7 @@ void main(){
  gl_Position=vec4(xy,.999,1.);
  float alpha=(.28+.66*pick(id-5.13))*(1.-blur*.87);
  vec3 color=mix(tones[1],tones[5],pick(id-11.74));
- shade=vec4(color,alpha);
+ shade=vec4(color,alpha*(1.-.73*smoothstep(2.,2.14,reveal)));
  softness=blur;
 }`;
   const dustFragment=`#version 300 es
@@ -164,7 +169,7 @@ void main(){
  gl_PointSize=min(220.,pixelScale*13./w);
  vec3 light=mix(tones[1],tones[2],smoothstep(-20.,20.,v.x-v.y));
  float facing=smoothstep(-15.,22.,v.z);
- shade=vec4(mix(light,tones[3],band),.032+.083*facing+.21*band*facing);
+ shade=vec4(mix(light,tones[3],band),(.032+.083*facing+.21*band*facing)*(1.-smoothstep(3.,3.96,reveal)));
 }`;
   const auraFragment=`#version 300 es
 precision highp float;
@@ -176,7 +181,7 @@ void main(){
  frag=vec4(a*shade.rgb,a);
 }`;
 
-  let gl, ribbon, quick, dots, hull, dust, aura, surface;
+  let gl, ribbon, quick, dots, hull, dust, aura, surface, sparks;
   let economy=false,light=false;
   function program(vs,fs,shared){
     const p=gl.createProgram();
@@ -191,7 +196,7 @@ void main(){
     const vao=shared||gl.createVertexArray();
     gl.bindVertexArray(vao);
     const u={};
-    for(const name of ['fit','centre','basis','lens','reveal','pixelScale'])u[name]=gl.getUniformLocation(p,name);
+    for(const name of ['fit','centre','basis','lens','reveal','pixelScale','charged','resolution','parallel','sway'])u[name]=gl.getUniformLocation(p,name);
     u.tones=gl.getUniformLocation(p,'tones[0]');
     return {p,vao,u};
   }
@@ -208,6 +213,18 @@ void main(){
     data(gl.ARRAY_BUFFER,mesh.rgba);attribute(1,3,gl.BYTE,true,4,0);attribute(2,1,gl.UNSIGNED_BYTE,true,4,3);
     data(gl.ELEMENT_ARRAY_BUFFER,mesh.indices);layer.count=mesh.indices.length;
   }
+  async function loadCharge(owner){
+    try{
+      if(!await view.attachField(gl,owner,()=>available&&surface===owner))return;
+      looks[3].disabled=false;
+      stage.classList.add('with-potential');
+      sync();
+    }catch(error){
+      if(owner!==surface)return;
+      stage.classList.add('without-potential');
+      console.warn('MenD · Coulombic field unavailable',error);
+    }
+  }
   async function loadSurface(owner){
     try{
       const mesh=await window.menDGeometry(true);
@@ -218,18 +235,25 @@ void main(){
       surface=layer;
       looks[2].disabled=false;
       stage.classList.add('with-surface');
-      if(sweep>1)sweep=1;
+      try{
+        sparks=program(view.sparkVertex,view.sparkFragment,layer.vao);
+        sparks.count=mesh.pos.length/3;
+        gl.bindVertexArray(null);
+      }catch(error){console.warn('MenD · particles unavailable',error)}
+      loadCharge(layer);
       sync();
     }catch(error){
       if(owner!==ribbon)return;
       stage.classList.add('without-surface');
+      space(false);
       console.warn('MenD · surface unavailable',error);
     }
   }
   function setup(mesh){
-    surface=null;
-    looks[2].disabled=true;
-    stage.classList.remove('with-surface','without-surface');
+    surface=sparks=null;
+    looks[2].disabled=looks[3].disabled=true;
+    stage.classList.remove('with-surface','without-surface','with-potential','without-potential');
+    space(!stopped);
     ribbon=program(vertex(false),fragment(false));
     meshBuffers(ribbon,mesh);
     if(economy)quick=program(vertex(true),fragment(true),ribbon.vao);
@@ -258,6 +282,11 @@ void main(){
   const route={};
   const camera={page:0,angle:0,tilt:0,roll:0,x:0,y:0,scale:1,mix:0};
   let movingPage=false,finishScroll=0;
+  function space(active){
+    page.classList.toggle('journey',active);
+    if(!active){page.classList.remove('carry');camera.ortho=false;camera.frame=0;detail.classList.remove('docked')}
+    chargeFrame.hidden=!active;
+  }
   function measure(){
     if(full.open)return;
     const y=scrollY;
@@ -269,7 +298,19 @@ void main(){
     route.detailOut=plot.bottom+y-top;
     route.end=Math.max(1,document.documentElement.scrollHeight-innerHeight);
     route.mobile=innerWidth<=960;
+    route.narrow=innerWidth<=800;
+    route.pinned=!stopped&&page.classList.contains('journey')&&innerWidth>800;
+    page.classList.toggle('carry',route.pinned);
     route.starts=chapters.map(el=>el.getBoundingClientRect().top+y-top);
+    route.inspection=plot.top+y-route.starts[1]+plot.width*.5;
+    route.span=plot.width;
+    const a=chargeView.getBoundingClientRect();
+    const contactTitle=chapters[3].querySelector('h2').getBoundingClientRect();
+    route.top=top;
+    route.timeline=timeline.getBoundingClientRect().top+y;
+    route.target={width:a.width,height:a.height,cx:a.left+a.width*.5,
+      cy:a.top+y-route.starts[2]+a.height*.5};
+    route.finishY=Math.max(top+50,(top+contactTitle.top+y-Math.min(route.starts[3],route.end))*.5);
     locate();
   }
   function locate(){
@@ -279,34 +320,85 @@ void main(){
     const opening=smooth(0,pub,y);
     const reading=smooth(pub,research,y);
     const middle=smooth(research,about,y);
-    const close=smooth(Math.min(about,end-h*.66),Math.min(end,contact),y);
+    const last=Math.min(contact,end);
+    const close=smooth(about,last,y);
     const focus=smooth(route.detailIn-h*1.19,route.detailIn-h*.71,y)*
       (1-smooth(route.detailOut-h*.57,route.detailOut-h*.02,y));
     const shade=smooth(0,Math.min(pub*.48,h*.45),y);
     const past=y>=pub-1;
     const moved=y!==camera.page;
     camera.page=y;
+    let clarity=0,sky=0;
+    camera.ortho=false;
     if(!stopped){
-      // Use the actual section bounds for both transitions. No animation clock or accumulated
-      // wheel deltas here: reverse, direct anchors and restored pages use the same pose.
+      // The five anchors describe four reversible passes. No animation clock
+      // or accumulated wheel deltas: any restored scroll offset gives the same pose.
       const t=clamp(y/Math.max(1,pub-1),0,1);
-      // Leave a device-pixel tolerance at the anchor for fractional toolbar heights.
       const second=clamp((y-pub-1)/Math.max(1,research-pub-2),0,1);
-      // Begin the second pass gently behind the papers. Most of the wave
-      // crosses while the complete structure rises into the research column.
       const entry=clamp(route.detailIn-h*1.03,pub+1,research-2);
       const inside=clamp((y-entry)/Math.max(1,research-entry-1),0,1);
-      const reveal=t+(mobile ? .15 : -.19)*t*(1-t)+.36*second+.64*inside*inside;
+      // The detail and background canvases use the same wave as the surface
+      // moves between the two sections. Hold a complete field at Experience.
+      const charge=clamp((y-research-1)/Math.max(1,about-research-2),0,1);
+      const arrive=clamp(about+route.target.cy-innerHeight-.22*route.target.height,research+1,about-h*.24);
+      const local=clamp((y-arrive)/Math.max(1,about-arrive-1),0,1);
+      const breakUp=clamp((y-about-1)/Math.max(1,last-about-2),0,1);
+      const reveal=t+(mobile ? .15 : -.19)*t*(1-t)+.36*second+.64*inside*inside+
+        (route.narrow? .08*charge+.92*local**1.44 : .38*charge+.62*charge**2)+breakUp;
       if(moved||pagePhase!==reveal)followPage(reveal);
       camera.mix=smooth(pub*.15,pub,y);
-      camera.angle=1.17*opening+.84*reading+.88*middle+.74*close;
-      camera.tilt=-.38*opening+.48*reading-.28*middle+.22*close;
-      camera.roll=.26*opening+.32*reading-.48*middle-.38*close;
-      camera.x=mobile ? .9-.77*reading+.67*middle-.4*close : -.86+.14*reading-.34*focus-.17*middle+.14*close;
-      camera.y=mobile ? .06+.2*reading-.4*middle+.12*close : -.56+.33*reading-.17*middle+.54*close;
-      camera.scale=mobile ? .94-.2*reading+.24*middle : .76+.08*reading-.12*middle+.25*close;
+      camera.angle=1.17*opening+.84*reading+.88*middle+.39*close;
+      camera.tilt=-.38*opening+.48*reading-.28*middle+.32*close;
+      camera.roll=.26*opening+.32*reading-.48*middle-.34*close;
+      camera.x=mobile ? .9-.77*reading : -.86+.14*reading-.34*focus;
+      camera.y=mobile ? .06+.2*reading : -.56+.33*reading;
+      camera.scale=mobile ? .94-.2*reading : .76+.08*reading;
+      // Track the open space beneath the Experience heading, then let the
+      // model float as the type scrolls away and the particles fill the page.
+      const target=route.target;
+      const enter=target.cy+about-innerHeight-target.height*.5;
+      camera.frame=smooth(Math.min(research,enter-h*.25),Math.max(research+1,enter),y);
+      const cy=target.cy+Math.max(0,about-y);
+      camera.anchorY=mix(cy,route.top+h*.45,close);
+      clarity=smooth(Math.min(enter,about-h*.42),Math.min(about,enter+h*.44),y);
+      if(route.pinned){
+        // Carry the research viewer into the next section. At the handoff both
+        // canvases use the same orientation, orthographic scale and screen centre.
+        const raised=route.inspection;
+        const landing=target.cy;
+        const held=mix(raised,landing,middle);
+        const magnification=mix(1,Math.min(1,target.height/route.span),middle);
+        detail.style.setProperty('--mag-dock',magnification);
+        detail.style.setProperty('--mid-dock',route.span*.5+'px');
+        const travel=clamp(y-research,0,about-research)+held-raised;
+        detail.style.setProperty('--lift',travel+'px');
+        const fade=smooth(about-44,about-1,y);
+        sky=middle;
+        detail.style.setProperty('--look-through',1-smooth(.5,1,fade));
+        detail.classList.toggle('docked',fade===1);
+        const keys=smooth(.24,.60,charge);
+        chargeFrame.style.visibility=keys>0?'visible':'hidden';
+        chargeFrame.style.setProperty('--label',keys);
+        chargeFrame.style.setProperty('--rise',(held-landing+Math.min(0,y-about))+'px');
+        camera.ortho=y>=research;
+        if(camera.ortho){
+          camera.frame=1;
+          camera.anchorY=mix(held,route.top+h*.45,close);
+          camera.turn=close;
+          clarity=smooth(0,.5,fade);
+        }
+      }
+      if(!route.pinned)chargeFrame.style.visibility='';
+      if(route.narrow){
+        const hold=route.top+target.height*.5+8;
+        camera.anchorY=mix(Math.max(hold,target.cy+about-y),route.finishY,smooth(.47,1.,breakUp));
+        const cut=camera.anchorY+target.height*.49+12-(route.timeline-y);
+        timeline.style.setProperty('--cut',Math.max(-26,cut)+'px');
+      }
     }
-    const strength=stopped ? .31 : (mobile ? .59 : .98)-focus*(mobile ? .53 : .965);
+    const low=(mobile ? .59 : .98)-focus*(mobile ? .53 : .965);
+    const strength=stopped ? .31 : mix(camera.ortho ? 0 : low,1.,clarity);
+    scene.style.setProperty('--veil',(1-Math.max(sky,clarity)).toFixed(4));
     scene.style.setProperty('--strength',mix(1,strength,shade).toFixed(4));
     scene.style.setProperty('--still',mix(1,.16,shade).toFixed(4));
     scene.style.setProperty('--fold',Math.max(0,route.fold-y)+'px');
@@ -331,6 +423,20 @@ void main(){
   // Framing is independent of the displayed representation and never stretches it.
   function paint(mat){
     if(!available)return;
+    const parallel=camera.ortho&&!full.open;
+    if(parallel){
+      const t=camera.turn;
+      const [pitch,yaw,roll]=view.dock;
+      mat=rotate(identity,yaw,pitch,roll);
+      if(view.inspectRotation){
+        const R=view.inspectRotation;
+        mat=mat.map((_,k)=>{
+          const i=k%3,j=k-i;
+          return R[i]*mat[j]+R[i+3]*mat[j+1]+R[i+6]*mat[j+2];
+        });
+      }
+      mat=rotate(mat,.52*t,-.28*t,-.33*t);
+    }
     const w=canvas.width,h=canvas.height;
     const a=hull;
     let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
@@ -356,17 +462,28 @@ void main(){
       s=mix(s,readingScale*camera.scale,camera.mix);
       dx=mix(dx,camera.x,camera.mix);
       dy=mix(dy,camera.y,camera.mix);
+      if(camera.frame>0&&route.target.width){
+        const target=route.target;
+        const scale=parallel?Math.min(target.width,target.height)*w/cssW/96:Math.min(target.width*w/cssW/(x1-x0+6),target.height*h/cssH/(y1-y0+6));
+        s=mix(s,scale,camera.frame);
+        dx=mix(dx,2*target.cx/cssW-1,camera.frame);
+        dy=mix(dy,1-2*camera.anchorY/cssH,camera.frame);
+      }
     }
-    const amount=surface?view.progress:Math.min(1,view.progress);
+    const amount=Math.min(view.progress,surface?(sparks?4:3):1);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     function bind(layer){
       const {p,vao,u}=layer;
       gl.useProgram(p);gl.bindVertexArray(vao);
       gl.uniformMatrix3fv(u.basis,false,mat);
       gl.uniform2f(u.fit,2*s/w,2*s/h);
-      gl.uniform2f(u.centre,s*(x0+x1)/w-dx,s*(y0+y1)/h-dy);
-      gl.uniform2f(u.lens,clamp(lampX,-1,1),clamp(-lampY,-1,1));
+      gl.uniform2f(u.centre,(parallel?0:s*(x0+x1)/w)-dx,(parallel?0:s*(y0+y1)/h)-dy);
+      if(u.parallel)gl.uniform1f(u.parallel,parallel?1:0);
+      gl.uniform2f(u.lens,parallel?0:clamp(lampX,-1,1),parallel?0:clamp(-lampY,-1,1));
+      if(layer===sparks)gl.uniform2f(u.sway,view.sway[0],view.sway[1]);
       if(u.reveal)gl.uniform1f(u.reveal,amount);
+      if(u.charged)gl.uniform1f(u.charged,surface?.charged?1:0);
+      if(u.resolution)gl.uniform1f(u.resolution,w/cssW*clamp(cssW/1350,.62,1.6));
       if(u.tones)gl.uniform3fv(u.tones,view.tones);
       if(u.pixelScale)gl.uniform1f(u.pixelScale,s);
     }
@@ -376,24 +493,35 @@ void main(){
       gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(dust.p);gl.bindVertexArray(dust.vao);
       gl.uniform3fv(dust.u.tones,view.tones);
+      gl.uniform1f(dust.u.reveal,amount);
       gl.uniform2f(dust.u.lens,lampX+.64*camera.angle,-lampY-.87*camera.roll);
       gl.uniform1f(dust.u.pixelScale,w/cssW*clamp(cssW/1140,.86,1.6));
       gl.drawArrays(gl.POINTS,0,Math.round(clamp(cssW*cssH/2400,125,860)));
-      bind(aura);gl.drawArrays(gl.POINTS,0,aura.count);
+      if(amount<3.98){bind(aura);gl.drawArrays(gl.POINTS,0,aura.count)}
       gl.disable(gl.BLEND);
       gl.enable(gl.DEPTH_TEST);
     }
     if(amount<1){bind(light?quick:ribbon);gl.drawElements(gl.TRIANGLES,ribbon.count,gl.UNSIGNED_SHORT,0)}
-    if(amount>1){
+    if(amount>1&&amount<4){
       bind(surface);gl.enable(gl.CULL_FACE);
       gl.drawElements(gl.TRIANGLES,surface.count,gl.UNSIGNED_SHORT,0);
       gl.disable(gl.CULL_FACE);
     }
     if(amount>0&&amount<2){bind(dots);gl.drawArrays(gl.POINTS,0,dots.count)}
+    if(amount>3){
+      bind(sparks);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE,gl.ONE);
+      gl.depthMask(false);
+      gl.drawArrays(gl.POINTS,0,sparks.count);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
   }
 
   let available=false,starting=false,job=0,stamp=0,cssH=1,cssW=1;
   let headroom=.45,lampX=0,lampY=0;
+  let driftX=0,driftY=0;
   let stopped=reduced.matches,drag=null,moved=false,tracked=false,changed=false;
   let zoom=1,zoomGoal=1,sweep=0,look=0,elapsed=0,originX=0,originY=0;
   let offsetX=0,offsetY=0,goalX=0,goalY=0,basis=identity,returnFocus=null;
@@ -404,14 +532,18 @@ void main(){
     if(view.progress!==value){
       view.progress=value;
       mode.style.setProperty('--fraction',Math.min(1,value).toFixed(5));
-      mode.style.setProperty('--skin',Math.max(0,value-1).toFixed(5));
+      mode.style.setProperty('--skin',clamp(value-1,0,1).toFixed(5));
+      mode.style.setProperty('--charge',clamp(value-2,0,1).toFixed(5));
       window.dispatchEvent(new Event('mend-view'));
     }
     const state=Number.isInteger(value)?value:Math.floor(value)+.5;
+    espChip.hidden=state!==3||!surface?.charged;
     if(lastMode===state)return;
     lastMode=state;
     stage.classList.toggle('atomic',state===1);
     stage.classList.toggle('surface',state===2);
+    stage.classList.toggle('charging',state>2);
+    stage.classList.toggle('dispersing',state>3);
     stage.classList.toggle('enclosing',state>1);
     for(const [i,el] of looks.entries()){
       el.setAttribute('aria-pressed',Math.abs(state-i)===.5?'mixed':String(state===i));
@@ -425,7 +557,7 @@ void main(){
       const {at,to}=choice;
       if(value===at)value=to;
       else if(value>at){
-        const end=Math.min(2,Math.max(to,Math.floor(at)+1));
+        const end=Math.min(4,Math.max(to,Math.floor(at)+1));
         if(value>=end)choice=null;
         else value=mix(to,end,(value-at)/(end-at));
       }else{
@@ -464,7 +596,8 @@ void main(){
     gl.viewport(0,0,nx,ny);
   }
   function draw(){
-    const pose=rotate(basis,offsetX,offsetY);
+    const lean=!camera.ortho&&route.narrow&&!full.open?smooth(2.,3.,view.progress):0;
+    const pose=rotate(basis,offsetX+lean*view.sway[0],offsetY+lean*view.sway[1]);
     paint(camera.angle===0?pose:rotate(pose,camera.angle,camera.tilt,camera.roll));
   }
   function freeze(){
@@ -503,7 +636,13 @@ void main(){
       sweep=reduced.matches?look:sweep+clamp(look-sweep,-dt/560,dt/560);
       display(sweep);
     }
-    const active=idleMove || (!stopped&&!drag&&(lampX!==goalX||lampY!==goalY)) || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep;
+    const yaw=view.sway[0],pitch=view.sway[1];
+    if(!stopped&&!full.open&&(yaw!==driftX||pitch!==driftY)){
+      view.sway[0]=settle(yaw,driftX);
+      view.sway[1]=settle(pitch,driftY);
+      if(camera.ortho&&view.progress<3)window.dispatchEvent(new Event('mend-sway'));
+    }
+    const active=(!stopped&&!full.open&&(view.sway[0]!==driftX||view.sway[1]!==driftY)) || idleMove || (!stopped&&!drag&&(lampX!==goalX||lampY!==goalY)) || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep;
     const moving=active || movingPage || Boolean(drag || pinchStart);
     if(economy && light!==moving)resolution(moving);
     draw();
@@ -523,7 +662,8 @@ void main(){
     if(!stopped)freeze();
     stopped=!stopped;
     if(!stopped)pagePhase=-1;
-    locate();
+    space(!stopped&&!stage.classList.contains('without-surface'));
+    measure();
     elapsed=0;originX=originY=0;
     sync();
   }
@@ -531,6 +671,7 @@ void main(){
     changed=false;tracked=false;drag=null;
     if(stopped)camera.angle=camera.roll=camera.tilt=camera.mix=0;
     basis=initial();offsetX=offsetY=goalX=goalY=elapsed=originX=originY=lampX=lampY=0;
+    driftX=driftY=view.sway[0]=view.sway[1]=0;
     zoomGoal=1;sync();
   }
   function magnify(amount){zoomGoal=clamp(zoomGoal+amount,.75,2.75);sync()}
@@ -579,10 +720,23 @@ void main(){
     if(!tracked)return;
     tracked=false;elapsed=0;originX=originY=0;schedule();
   }
+  let lastX,lastY;
   function follow(e){
-    if(!available || stopped || drag || e.buttons || e.pointerType==='touch' || !canRun())return;
-    if(!(e.target instanceof Element) || e.target.closest('button,.stage-actions,.representations'))return;
-    if(!full.open && camera.page>cssH*.22)return;
+    if(e.pointerType==='touch')return;
+    // WebKit can repeat the last position as the page scrolls beneath it.
+    // Only a change in screen position should change the viewing angle.
+    if(lastX===e.clientX && lastY===e.clientY)return;
+    lastX=e.clientX;lastY=e.clientY;
+    if(!available || stopped || drag || e.buttons || !canRun())return;
+    if(!(e.target instanceof Element) || e.target.closest('button:not(.charge-key),.stage-actions,.representations'))return;
+    if(!full.open && camera.page>cssH*.22){
+      if(camera.frame===1&&view.progress>=2.55){
+        driftX=.34*clamp((e.clientX-route.target.cx)/Math.max(320,.46*cssW),-1,1);
+        driftY=.24*clamp(2*e.clientY/cssH-1,-1,1);
+        schedule();
+      }
+      return;
+    }
     if(!full.open && !e.target.closest('#home,header')){release();return}
     const [u,v]=aim(e);
     tracked=true;
@@ -676,14 +830,15 @@ void main(){
   function fallback(){
     fingers.clear();pinchStart=null;
     available=starting=false;canvas.tabIndex=-1;
-    view.control.hidden=true;
+    space(false);view.control.hidden=true;
     stage.classList.remove('ready','held');drag=null;
     if(full.open)full.close();
     if(job)cancelAnimationFrame(job);
     job=stamp=0;
   }
   async function start(){
-    if(starting || available || !window.DecompressionStream)return;
+    if(starting||available)return;
+    if(!window.DecompressionStream)return fallback();
     starting=true;
     try{
       if(!gl){
@@ -712,10 +867,11 @@ void main(){
   scene.classList.add('linked');
   const bounds=new ResizeObserver(resize);
   bounds.observe(canvas);bounds.observe(intro);
+  window.addEventListener('mend-turn',schedule);
   const layout=new ResizeObserver(()=>{measure();schedule()});
   for(const el of [page,bar,...chapters])layout.observe(el);
   window.addEventListener('scroll',onScroll,{passive:true});
   window.addEventListener('resize',resize);
   window.addEventListener('pageshow',()=>{measure();schedule()});
-  measure();start();
+  space(!stopped);measure();start();
 })();
