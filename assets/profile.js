@@ -138,31 +138,4 @@
       clear=setTimeout(()=>{output.textContent=''},2200);
     });
   });
-  // The pointer shifts focus between two lens settings rendered from the same camera.
-  // The second image is requested only on an eligible fine-pointer interaction.
-  const lens=$('.macro'), link=$('.focus-link');
-  const canFocus=matchMedia('(min-width:641px) and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference)');
-  let depth=null, active=false;
-  function clearLens(){
-    active=false;
-    if(depth)depth.style.opacity='0';
-  }
-  link.addEventListener('pointermove',e=>{
-    if(!canFocus.matches || e.pointerType==='touch' || navigator.connection?.saveData)return;
-    const box=lens.getBoundingClientRect();
-    if(e.clientY>box.bottom){clearLens();return}
-    if(!depth){
-      depth=new Image();depth.alt='';depth.className='depth';
-      depth.onload=()=>lens.appendChild(depth);
-      depth.src='assets/depth.webp';
-    }
-    const x=(e.clientX-box.left)/box.width;
-    const next=x<.46;
-    if(next!==active){
-      active=next;depth.style.opacity=active?'1':'0';
-    }
-  },{passive:true});
-  link.addEventListener('pointerleave',clearLens);
-  link.addEventListener('click',clearLens);
-  canFocus.addEventListener('change',clearLens);
 })();

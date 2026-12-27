@@ -1,0 +1,38 @@
+/* One lazy import for the cover and the scientific illustration.
+   PyMOL mesh of PDB 2X7J, chain A. Positions are in 1/128 angstroms. */
+window.menDGeometry = (() => {
+  'use strict';
+  let pending;
+  async function unpack(encoded){
+    const compressed = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const data = await new Response(stream).arrayBuffer();
+    const [nv,count] = new Uint32Array(data,0,2);
+    if (nv!==50138 || count!==278220 || data.byteLength!==8+nv*10+count*2) throw Error('Invalid 2X7J mesh');
+    const pos = new Int16Array(nv*3), rgba = new Uint8Array(nv*4);
+    const delta = new Int16Array(data,8,nv*3);
+    const colors = new Uint8Array(data,8+nv*6,nv*4);
+    const indices = new Uint16Array(data,8+nv*10,count);
+    for(let k=0;k<3;k++){
+      let val=0;
+      for(let i=0;i<nv;i++)pos[3*i+k]=(val+=delta[k*nv+i]);
+    }
+    for(let k=0;k<4;k++){
+      let val=0;
+      for(let i=0;i<nv;i++)rgba[4*i+k]=(val+=colors[k*nv+i]);
+    }
+    for(let i=1;i<count;i++)indices[i]+=indices[i-1];
+    return {pos,rgba,indices};
+  }
+  return function(){
+    if (!pending) pending=new Promise((resolve,reject)=>{
+      if(!window.DecompressionStream)throw Error('DecompressionStream unavailable');
+      const script=document.createElement('script');
+      window.showMenD = text => {delete window.showMenD; resolve(unpack(text))};
+      script.src='assets/mend.js';
+      script.onerror=()=>{delete window.showMenD; reject(Error('2X7J unavailable'))};
+      document.head.appendChild(script);
+    });
+    return pending;
+  };
+})();

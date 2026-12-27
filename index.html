@@ -22,10 +22,13 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="assets/mark.svg">
 <link rel="apple-touch-icon" href="assets/touch.png">
-<link rel="stylesheet" href="assets/edition.css">
+<link rel="stylesheet" href="assets/edition.css?v=6">
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "ProfilePage", "url": "https://jouskkk.github.io/", "inLanguage": "zh-CN", "mainEntity": {"@type": "Person", "name": "Siqi Liu", "alternateName": "刘思奇", "givenName": "Siqi", "familyName": "Liu", "jobTitle": "PhD student", "url": "https://jouskkk.github.io/", "sameAs": ["https://github.com/Jouskkk"], "affiliation": {"@type": "CollegeOrUniversity", "name": "Shanghai Jiao Tong University"}, "alumniOf": [{"@type": "CollegeOrUniversity", "name": "Jiangnan University"}, {"@type": "CollegeOrUniversity", "name": "Qilu University of Technology"}], "knowsAbout": ["Enzyme engineering", "Computational structural biology", "Synthetic biology"]}}</script>
-<script defer src="assets/profile.js"></script>
-<script defer src="assets/structure.js"></script>
+<script defer src="assets/profile.js?v=6"></script>
+<script defer src="assets/geometry.js"></script>
+<script defer src="assets/atoms.js"></script>
+<script defer src="assets/cover.js"></script>
+<script defer src="assets/structure.js?v=6"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0"><defs>
@@ -40,6 +43,9 @@
 <symbol id="i-expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
 <symbol id="i-rotate" viewBox="0 0 24 24"><path d="m9 9 3 3-3 3M12 12C6 12 2 10.2 2 8s4-4 10-4 10 1.8 10 4-2 3-5.5 3.6M4.5 14.8c1.3 6.2 13.8 7 15.3 0"/></symbol>
 <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 15H3V5a2 2 0 0 1 2-2h10v1"/></symbol>
+<symbol id="i-orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="4.75" transform="rotate(-32 12 12)"/><circle cx="12" cy="12" r="1.45" fill="currentColor" stroke="none"/><path d="M18 5.6a9 9 0 0 0-13 2M6 18.5a9 9 0 0 0 13-2"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
 </defs></svg>
 <a class="skip" href="#content">跳到正文</a>
 <header>
@@ -71,11 +77,33 @@
   </div>
  </div>
  <figure class="cover">
-  <div class="macro">
-   <picture>
-    <source media="(max-width: 640px)" srcset="assets/ribbon-small.webp">
-    <img src="assets/ribbon.webp" fetchpriority="high" alt="枯草芽孢杆菌 MenD 的丝带模型局部，放大显示 α 螺旋" width="2880" height="1152">
-   </picture>
+  <div class="stage-frame">
+   <div class="macro">
+    <picture class="replica">
+     <source media="(max-width:640px)" srcset="assets/menD-narrow.webp">
+     <img src="assets/menD-wide.webp" fetchpriority="high" alt="枯草芽孢杆菌 MenD 蛋白 A 链，PDB 2X7J" width="1575" height="906">
+    </picture>
+    <canvas class="protein" role="img" tabindex="-1" aria-label="MenD 三维模型。移动鼠标查看，按住拖动或用方向键旋转，空格暂停，Home 复位，回车放大。"></canvas>
+    <div class="specimen"><span>MenD</span><i lang="la">Bacillus subtilis</i></div>
+    <div class="representations" role="group" aria-label="结构表示方式">
+     <button data-look="ribbon" type="button" aria-pressed="true">丝带</button>
+     <button data-look="atoms" type="button" aria-pressed="false">原子</button>
+    </div>
+    <div class="gesture" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-orbit"/></svg><span class="fine">跟随鼠标 · 拖动旋转</span><span class="coarse">拖动旋转</span></div>
+    <div class="elements" lang="en" aria-label="按元素着色" role="group">
+     <span title="碳">C</span>
+     <span title="氮">N</span>
+     <span title="氧">O</span>
+     <span title="硫">S</span>
+    </div>
+    <div class="stage-actions" role="group" aria-label="封面三维操作">
+     <button type="button" data-spin aria-label="暂停转动"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-pause"/></svg><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-play"/></svg></button>
+     <button type="button" data-home aria-label="还原视角"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-reset"/></svg></button>
+     <button type="button" data-near="out" aria-label="缩小"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-minus"/></svg></button>
+     <button type="button" data-near="in" aria-label="放大"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-plus"/></svg></button>
+     <button type="button" data-fit aria-haspopup="dialog" aria-label="展开三维模型"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-expand"/></svg><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
+    </div>
+   </div>
   </div>
   <figcaption>
    <div class="shortcuts">
@@ -83,8 +111,8 @@
     <a class="gh ink" href="https://github.com/Jouskkk" rel="noopener noreferrer" target="_blank">GitHub<svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
    </div>
    <div class="inscription">
-    <a class="caption" href="https://www.rcsb.org/structure/2X7J" rel="noopener noreferrer" target="_blank" aria-label="MenD · PDB 2X7J">MenD<span class="sep"> / </span><span class="pdb">PDB </span>2X7J</a>
-    <a href="#research" data-expand class="focus-link" aria-haspopup="dialog"><span class="full-label">查看三维结构</span><span class="short-label">MenD 三维结构</span> <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-expand"/></svg></a>
+    <a class="caption" href="https://www.rcsb.org/structure/2X7J" rel="noopener noreferrer" target="_blank" aria-label="MenD · PDB 2X7J">PDB 2X7J<span class="sep"> / </span><span class="pdb">A 链</span></a>
+    <a href="#research" data-expand class="focus-link" aria-haspopup="dialog"><span class="full-label">结构与研究</span><span class="short-label">结构解读</span> <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-expand"/></svg></a>
    </div>
   </figcaption>
  </figure>
@@ -277,6 +305,7 @@
 </section>
 </main>
 <footer class="wrap"><span>© 2026 Siqi Liu</span><a class="credit ink" href="https://www.rcsb.org/structure/2X7J" rel="noopener noreferrer" target="_blank">MenD · PDB 2X7J · Dawson et al., 2010 <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a><a class="top ink" href="#home">回到顶部 <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-up"/></svg></a></footer>
+<dialog id="stage-full" aria-label="MenD 三维模型"></dialog>
 <dialog id="structure" aria-labelledby="mol-name">
  <button data-close autofocus aria-label="关闭"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
  <div class="plate">
@@ -284,8 +313,8 @@
   <div class="struct-info">
    <h2 id="mol-name">MenD</h2>
    <p><i>Bacillus subtilis</i><br>A 链 · X 射线晶体结构 · 2.35 Å</p>
-   <p>我参与的维生素 K₂ 生物合成研究关注 MenD 的反馈抑制。封面近景与这里的全貌均取自 Dawson 等人解析的参考结构，只显示蛋白 A 链。</p>
-   <p class="note">颜色和光照用于呈现折叠。旋转只改变观察角度。</p>
+   <p>我参与的维生素 K₂ 生物合成研究关注 MenD 的反馈抑制。首页模型与这幅图均取自 Dawson 等人解析的参考结构，只显示蛋白 A 链。</p>
+   <p class="note">首页的原子视图按元素着色，球的大小为示意。丝带强调蛋白折叠，旋转只改变观察角度。</p>
    <div class="links">
     <a class="ink" href="https://doi.org/10.1016/j.jmb.2010.06.025" rel="noopener noreferrer" target="_blank">结构来源 · Dawson et al., 2010 <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>
     <a class="ink" href="https://doi.org/10.1021/acssynbio.5c00419" rel="noopener noreferrer" target="_blank">相关研究 · Sun et al., 2025 <svg class="ic" aria-hidden="true" focusable="false"><use href="#i-ne"/></svg></a>

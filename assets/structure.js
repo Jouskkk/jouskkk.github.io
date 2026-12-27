@@ -1,5 +1,5 @@
 /* Ribbon view of 2X7J, chain A, from a PyMOL mesh. The geometry is fixed.
-   Loading is deferred until the reader approaches the figure or opens the plate. */
+   The ink shader shares geometry with the cover, while its GPU buffers are created on demand. */
 (() => {
   'use strict';
   const host=document.querySelector('.viewer');
@@ -16,7 +16,7 @@
   const identity=()=>[1,0,0,0,1,0,0,0,1];
   let ready=false,playing=false,visible=false,started=false;
   let frame=0,last=0,drag=null,zoom=1,ratio=1;
-  let rotation=identity(),opener=null,model=null,gl=null;
+  let rotation=identity(),opener=null,gl=null;
   let count,uScale,uRotation,uOutline,uTurns;
 
   const vertex=`#version 300 es
@@ -85,23 +85,8 @@
     gl.bindBuffer(target,b);
     gl.bufferData(target,array,gl.STATIC_DRAW);
   }
-  function load(data) {
-    const h=new Uint32Array(data,0,2);
-    const nv=h[0]; count=h[1];
-    if (nv!==50138 || count!==278220 || data.byteLength!==8+10*nv+2*count) throw Error('Invalid 2X7J mesh');
-    const pos=new Int16Array(nv*3), rgba=new Uint8Array(nv*4);
-    const delta=new Int16Array(data,8,nv*3);
-    const colors=new Uint8Array(data,8+nv*6,nv*4);
-    const indices=new Uint16Array(data,8+nv*10,count);
-    for(let k=0;k<3;k++){
-      let val=0;
-      for(let i=0;i<nv;i++)pos[3*i+k]=(val+=delta[k*nv+i]);
-    }
-    for(let k=0;k<4;k++){
-      let val=0;
-      for(let i=0;i<nv;i++)rgba[4*i+k]=(val+=colors[k*nv+i]);
-    }
-    for(let i=1;i<count;i++)indices[i]+=indices[i-1];
+  function load({pos,rgba,indices}) {
+    count=indices.length;
     const prog=gl.createProgram();
     gl.attachShader(prog,compile(gl.VERTEX_SHADER,vertex));
     gl.attachShader(prog,compile(gl.FRAGMENT_SHADER,fragment));
@@ -193,12 +178,11 @@
     host.classList.remove('live');
     canvas.tabIndex=-1;
   }
-  async function unpack(encoded){
+  async function prepare(){
     try{
-      model=encoded;
-      const compressed=Uint8Array.from(atob(model),c=>c.charCodeAt(0));
-      const stream=new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
-      load(await new Response(stream).arrayBuffer());
+      const mesh=await window.menDGeometry();
+      if(gl.isContextLost())return;
+      load(mesh);
       ready=true;stillOnly=false;
       host.classList.add('live');
       canvas.tabIndex=0;size();update();
@@ -210,10 +194,7 @@
     if(!window.DecompressionStream)return fallback();
     gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power',preserveDrawingBuffer:false});
     if(!gl)return fallback();
-    window.showMenD=unpack;
-    const script=document.createElement('script');
-    script.src='assets/mend.js';script.onerror=fallback;
-    document.head.appendChild(script);
+    prepare();
   }
   document.querySelectorAll('[data-expand]').forEach(el=>el.addEventListener('click',e=>{
     if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
@@ -236,7 +217,7 @@
   zoomIn.addEventListener('click',()=>setZoom(zoom+.25));
   zoomOut.addEventListener('click',()=>setZoom(zoom-.25));
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()});
-  canvas.addEventListener('webglcontextrestored',()=>{if(model)unpack(model)});
+  canvas.addEventListener('webglcontextrestored',prepare);
   play.addEventListener('click',()=>{playing=!playing;update()});
   reset.addEventListener('click',home);
   canvas.addEventListener('pointerdown',e=>{
