@@ -181,6 +181,58 @@ window.menDView=(()=>{
     return mix(vec3(.975,.968,1.),pole,abs(value));
   }`;
 
+  // Each wave carries its centre and the two radii swept by this frame, in
+  // the same CSS-pixel plane as the pointer. The lit rim and the force share
+  // these inputs so neither can run ahead of the other on a slow frame.
+  const maxWaves=6;
+  const waveField=`
+  uniform vec4 fronts[${maxWaves}];
+  uniform float span;
+  float falloff(float t){return 1.-smoothstep(.12,1.,t);}
+  `;
+  // A thin strip covers only the moving front, including gaps between stars.
+  const crestVertex=`#version 300 es
+  precision highp float;
+  ${waveField}
+  uniform vec2 halfScreen;
+  uniform vec4 margins; // right, top, bottom and section visibility
+  out float distanceToFront;
+  out float energy;
+  out float glint;
+  void main(){
+    vec4 pulse=fronts[gl_InstanceID];
+    float radius=pulse.w;
+    float t=radius/span;
+    float a=6.28318530718*float(gl_VertexID/2)/192.;
+    vec2 direction=vec2(cos(a),sin(a));
+    float unit=clamp(span/540.,.68,1.55);
+    float offset=(gl_VertexID%2==0)?-min(radius,38.*unit):20.*unit;
+    vec2 p=pulse.xy+direction*(radius+offset);
+    float gap=min(margins.x-p.x,min(margins.y-p.y,p.y-margins.z));
+    float visible=smoothstep(0.,.105*span,gap)*margins.w;
+    float silk=sin(7.*a-9.*t+.8*sin(3.*a+8.*t));
+    glint=.5+.5*sin(17.*a+11.*t+1.8*silk);
+    energy=visible*falloff(t)*(.95-.58*t)*(.84+.16*silk);
+    distanceToFront=offset/unit;
+    gl_Position=vec4(p/halfScreen,0.,1.);
+  }`;
+  const crestFragment=`#version 300 es
+  precision highp float;
+  ${color}
+  in float distanceToFront;
+  in float energy;
+  in float glint;
+  out vec4 frag;
+  void main(){
+    float d=distanceToFront;
+    float line=exp(-d*d*.88);
+    float mist=exp(-abs(d)*(d>0.?.32:.135));
+    vec3 rim=mix(tones[3],tones[5],.22+.62*glint);
+    vec3 halo=mix(tones[2],tones[3],.34);
+    vec3 rgb=energy*((.31+.26*glint)*line*rim+.245*mist*halo);
+    frag=vec4(rgb,max(max(rgb.r,rgb.g),rgb.b));
+  }`;
+
   // Every particle starts on a real vertex of the molecular surface. Once
   // released, its motion is graphic, not a molecular dynamics simulation.
   const sparkVertex=`#version 300 es
@@ -193,6 +245,8 @@ window.menDView=(()=>{
   layout(location=4) in vec4 spring;
   uniform vec4 orbit; // orbital phase, elapsed seconds, brush radius, contact
   uniform vec2 halfScreen;
+  ${waveField}
+  uniform int waveCount;
   uniform vec4 brush; // previous and current pointer in centred CSS pixels
   out vec4 response;
   uniform mat3 basis;
@@ -220,7 +274,7 @@ window.menDView=(()=>{
   // A critically damped spring per point, integrated over the elapsed time.
   // Its rest position moves with the disk. Keeping velocity in spring-time
   // units gives a quick push and a much slower, continuous release.
-  vec4 displace(vec2 rest,vec3 seed,float depth){
+  vec4 displace(vec2 rest,vec3 seed,float depth,out float shine){
     vec2 target=vec2(0.);
     float pressure=0.;
     if(orbit.w>0.){
@@ -241,7 +295,32 @@ window.menDView=(()=>{
     float stepTime=orbit.y*mix(4.55+1.75*seed.x,29.+9.*seed.y,smoothstep(.0,.22,pressure));
     vec2 error=spring.xy-target;
     vec2 travel=(spring.zw+error)*stepTime;
-    return vec4(target,0.,0.)+vec4(error+travel,spring.zw-travel)*exp(-stepTime);
+    vec4 state=vec4(target,0.,0.)+vec4(error+travel,spring.zw-travel)*exp(-stepTime);
+    // Integrate a smooth impulse across the swept band. Test a star's orbit
+    // position so a star already kicked outward cannot ride the wave forever.
+    shine=0.;
+    for(int i=0;i<waveCount;i++){
+      vec4 pulse=fronts[i];
+      vec2 delta=rest-pulse.xy;
+      float radius=length(delta);
+      float width=span*(.045+.045*seed.z);
+      vec2 swept=smoothstep(0.,width,pulse.zw-radius);
+      float gain=falloff(radius/span)*(swept.y-swept.x);
+      if(gain>0.){
+        vec2 dir=delta+(seed.xy-.5)*2.;
+        dir/=max(.001,length(dir));
+        dir+=vec2(-dir.y,dir.x)*(.38*seed.z-.19);
+        // Repeated clicks can overlap. Taper only the component that would
+        // keep driving an already displaced star farther from its orbit.
+        float limit=width*(1.68+.72*seed.y);
+        gain*=1.-smoothstep(.42*limit,limit,dot(state.xy,dir));
+        vec2 kick=dir*width*gain*(.30+.68*seed.x+.29*depth);
+        state+=vec4(kick,.35*kick);
+      }
+      float band=abs(length(delta+state.xy)-pulse.w);
+      shine+=falloff(pulse.w/span)*(1.-smoothstep(0.,.51*width,band));
+    }
+    return state;
   }
   void main(){
     response=vec4(0.);
@@ -313,12 +392,20 @@ window.menDView=(()=>{
     float alpha=(.21+.51*scatter.y+.46*bright+.74*spark)*strength*fade;
     alpha*=mix(1.,(.42+.76*u)*(.8+.41*thread),catchUp);
     if(orbit.z>0.){
-      response=displace(gl_Position.xy*halfScreen/w,random3(uint(gl_VertexID)+6751u),depth);
-      vec2 shift=response.xy*catchUp*smoothstep(3.58,3.98,reveal);
+      float shine;
+      response=displace(gl_Position.xy*halfScreen/w,random3(uint(gl_VertexID)+6751u),depth,shine);
+      float visible=catchUp*smoothstep(3.58,3.98,reveal);
+      vec2 shift=response.xy*visible;
       gl_Position.xy+=w*shift/halfScreen;
       float edge=smoothstep(.03,.48,length(shift)/orbit.z);
       light=mix(light,tones[5],.38*edge);
       alpha*=1.+.32*edge;
+      if(shine>0.){
+        float crest=min(1.,shine)*visible;
+        light=mix(light,scatter.z>.986?tones[4]:mix(tones[2],tones[3],.19+.64*rnd.y),.85*crest);
+        alpha*=1.-.22*crest;
+        gl_PointSize=min(32.,gl_PointSize*(1.+.08*crest));
+      }
     }
     shade=vec4(light,alpha);
   }`;
@@ -434,6 +521,6 @@ window.menDView=(()=>{
     layer.charged=true;
     return true;
   }
-  return {sway:[0,0],get dock(){return [3.22+this.sway[1],.07+this.sway[0],.86]},attachField,sparkVertex,sparkFragment,atomData,field,ribbon,turns,atomVertex,atomFragment,surfaceVertex,surfaceFragment,
+  return {sway:[0,0],get dock(){return [3.22+this.sway[1],.07+this.sway[0],.86]},attachField,sparkVertex,sparkFragment,maxWaves,crestVertex,crestFragment,atomData,field,ribbon,turns,atomVertex,atomFragment,surfaceVertex,surfaceFragment,
     color,get tones(){return tones},control,progress:0};
 })();

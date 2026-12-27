@@ -202,7 +202,11 @@ void main(){
     gl.bindVertexArray(vao);
     const u={};
     for(const name of ['fit','centre','basis','lens','reveal','pixelScale','charged','resolution','parallel','sway'])u[name]=gl.getUniformLocation(p,name);
-    if(feedback)for(const name of ['orbit','brush','halfScreen'])u[name]=gl.getUniformLocation(p,name);
+    if(feedback)for(const name of ['orbit','brush','waveCount'])u[name]=gl.getUniformLocation(p,name);
+    if(feedback || vs===view.crestVertex){
+      u.fronts=gl.getUniformLocation(p,'fronts[0]');
+      for(const name of ['halfScreen','span','margins'])u[name]=gl.getUniformLocation(p,name);
+    }
     u.tones=gl.getUniformLocation(p,'tones[0]');
     return {p,vao,u};
   }
@@ -244,6 +248,8 @@ void main(){
       try{
         sparks=program(view.sparkVertex,view.sparkFragment,layer.vao,'response');
         sparks.count=mesh.pos.length/3;
+        try{sparks.rim=program(view.crestVertex,view.crestFragment)}
+        catch(error){console.warn('MenD · wave light unavailable',error)}
         gl.bindVertexArray(null);
       }catch(error){console.warn('MenD · particles unavailable',error)}
       loadCharge(layer);
@@ -321,6 +327,9 @@ void main(){
     route.side=route.narrow&&contactTitle.left>innerWidth*.25?contactTitle.left:0;
     route.finishY=route.side?top+.42*route.h:
       Math.max(top+50,(top+contactTitle.top+y-Math.min(route.starts[3],route.end))*.5);
+    route.right=route.narrow?(route.side||innerWidth):contactTitle.left;
+    route.bottom=route.narrow&&!route.side?2*route.finishY-top:
+      document.querySelector('footer').getBoundingClientRect().top+y-Math.min(route.starts[3],route.end);
     locate();
   }
   function locate(){
@@ -488,12 +497,14 @@ void main(){
     }
     const amount=Math.min(view.progress,surface?(sparks?4:3):1);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    const centreX=(parallel?0:s*(x0+x1)/w)-dx;
+    const centreY=(parallel?0:s*(y0+y1)/h)-dy;
     function bind(layer){
       const {p,vao,u}=layer;
       gl.useProgram(p);gl.bindVertexArray(vao);
       gl.uniformMatrix3fv(u.basis,false,mat);
       gl.uniform2f(u.fit,2*s/w,2*s/h);
-      gl.uniform2f(u.centre,(parallel?0:s*(x0+x1)/w)-dx,(parallel?0:s*(y0+y1)/h)-dy);
+      gl.uniform2f(u.centre,centreX,centreY);
       if(u.parallel)gl.uniform1f(u.parallel,parallel?1:0);
       gl.uniform2f(u.lens,parallel?0:clamp(lampX,-1,1),parallel?0:clamp(-lampY,-1,1));
       if(layer===sparks)gl.uniform2f(u.sway,view.sway[0],view.sway[1]);
@@ -528,31 +539,70 @@ void main(){
     }
     if(amount>0&&amount<2){bind(dots);gl.drawArrays(gl.POINTS,0,dots.count)}
     if(amount>3){
-      bind(sparks);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE,gl.ONE);
       gl.depthMask(false);
-      drawCloud(seconds);
+      const span=126*s*cssW/w;
+      cloud.x=(1-centreX)*cssW*.5;
+      cloud.y=(1+centreY)*cssH*.5;
+      cloud.radius=.72*span;
+      if(waves.length)drawFronts(seconds,span);
+      bind(sparks);
+      drawCloud(seconds,span);
       gl.depthMask(true);
       gl.disable(gl.BLEND);
     }
   }
 
-  // Both buffers stay on the GPU. Allocate them only after the first brush
-  // stroke, and stop updating them once the last displaced point has settled.
+  // Store the click in viewport coordinates. Animate only with the cloud's
+  // clock, including during pause, resume and a return to the protein.
+  const waves=[];
+  const fronts=new Float32Array(4*view.maxWaves);
+  let press=null,resting=null;
+  function uploadFronts(u,span){
+    gl.uniform4fv(u.fronts,fronts,0,4*waves.length);
+    gl.uniform1f(u.span,span);
+  }
+  function drawFronts(seconds,span){
+    const radius=t=>span*t*(1.32-.32*t);
+    for(let i=0;i<waves.length;i++){
+      const pulse=waves[i],offset=4*i;
+      fronts[offset]=pulse.x*cssW;
+      fronts[offset+1]=pulse.y*cssH;
+      fronts[offset+2]=radius(pulse.age);
+      pulse.age=Math.min(1,pulse.age+seconds/1.32);
+      fronts[offset+3]=radius(pulse.age);
+    }
+    // The star motion still works if the optional rim cannot be compiled.
+    const rim=sparks.rim;
+    if(!rim)return;
+    gl.useProgram(rim.p);gl.bindVertexArray(rim.vao);
+    uploadFronts(rim.u,span);
+    gl.uniform2f(rim.u.halfScreen,cssW*.5,cssH*.5);
+    gl.uniform3fv(rim.u.tones,view.tones);
+    gl.uniform4f(rim.u.margins,route.right-cssW*.5,cssH*.5-route.top,
+      cssH*.5-route.bottom,smooth(0,1,(view.progress-3.76)/.24));
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,386,waves.length);
+  }
+
+  // Allocate the two GPU buffers on first interaction. Stop updating
+  // them once the last displaced point has settled.
   const cloud={angle:0,paused:false,tip:null,prior:null,ending:false,tail:0,live:false};
   function liftBrush(){
     if(cloud.tip===cloud.prior)cloud.tip=cloud.prior=null;
     else cloud.ending=true;
   }
   function forgetBrush(){
+    press=resting=null;waves.length=0;
     cloud.tip=cloud.prior=null;
     cloud.tail=0;cloud.ending=false;
   }
-  function drawCloud(seconds){
+  function drawCloud(seconds,span){
     const {u,count}=sparks;
     const {tip,prior}=cloud;
-    const update=seconds>0 && (!!tip || cloud.tail>0);
+    const update=seconds>0 && (!!tip || waves.length>0 || cloud.tail>0);
+    gl.uniform1i(u.waveCount,waves.length);
+    if(waves.length)uploadFronts(u,span);
     const reach=clamp(Math.min(cssW,cssH)*.15,route.side?60:80,150);
     gl.uniform4f(u.orbit,cloud.angle,seconds,update||cloud.tail>0?reach:0,tip?1:0);
     gl.uniform2f(u.halfScreen,cssW*.5,cssH*.5);
@@ -587,7 +637,8 @@ void main(){
       gl.endTransformFeedback();
       gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,null);
       sparks.history.reverse();
-      cloud.tail=tip?2.6:Math.max(0,cloud.tail-seconds);
+      cloud.tail=tip||waves.length?2.6:Math.max(0,cloud.tail-seconds);
+      while(waves.length && waves[0].age>=1)waves.shift();
       cloud.prior=tip;
       if(cloud.ending){cloud.tip=cloud.prior=null;cloud.ending=false}
     }
@@ -604,7 +655,7 @@ void main(){
     // If the deferred surface is still loading, keep the intact atoms visible.
     value=surface?value:Math.min(1,value);
     if(value<=3.58)forgetBrush();
-    else if(value<=3.9)liftBrush();
+    else if(value<=3.9){press=resting=null;liftBrush()}
     if(value<=3)cloud.angle=0;
     if(view.progress!==value){
       view.progress=value;
@@ -695,7 +746,7 @@ void main(){
     const dt=stamp?Math.min(economy?115:55,now-stamp):16;
     const idleMove=!tracked&&!drag&&!stopped&&(full.open||camera.page===0);
     const orbiting=!!sparks&&!stopped&&!cloud.paused&&!full.open&&view.progress>3.9;
-    if(orbiting && cloud.live && !cloud.tip && !cloud.tail && view.progress===4 &&
+    if(orbiting && cloud.live && !cloud.tip && !cloud.tail && !waves.length && view.progress===4 &&
        !movingPage && dt<(economy?40:30)) {schedule();return}
     if(stamp&&idleMove&&dt<30&&look===sweep&&zoom===zoomGoal){schedule();return}
     stamp=now;
@@ -730,7 +781,7 @@ void main(){
     }
     cloud.live=orbiting;
     const wake=!stopped&&!cloud.paused&&!full.open&&!!sparks&&
-      view.progress>3.58&&(!!cloud.tip||cloud.tail>0);
+      view.progress>3.58&&(!!cloud.tip||waves.length>0||cloud.tail>0);
     const moving=active || orbiting || wake || movingPage || Boolean(drag || pinchStart);
     if(economy && light!==moving)resolution(moving);
     draw(wake?seconds:0);
@@ -771,6 +822,7 @@ void main(){
   idle.addEventListener('click',toggle);
   cloudControl.addEventListener('click',()=>{
     cloud.paused=!cloud.paused;
+    press=resting=null;
     cloud.tip=cloud.prior=null;
     cloud.ending=cloud.live=false;
     sync();
@@ -815,25 +867,46 @@ void main(){
     return [clamp(2*(e.clientX-r.left)/r.width-1,-1,1),clamp(2*(e.clientY-r.top)/r.height-1,-1,1)];
   }
   function release(){
-    liftBrush();
+    press=resting=null;liftBrush();
     lastX=lastY=undefined;
     if(!tracked)return;
     tracked=false;elapsed=0;originX=originY=0;schedule();
   }
   let lastX,lastY;
+  function overCloud(e){
+    const x=e.clientX,y=e.clientY;
+    return !full.open && view.progress>3.9 && !cloud.paused && sparks && !stopped &&
+      e.isPrimary && x>=0 && x<route.right && y>=route.top && y<route.bottom &&
+      e.target instanceof Element &&
+      !e.target.closest('header,a,button,footer,.invitation,#contact-label,dialog') && canRun();
+  }
   function brush(e){
     const x=e.clientX,y=e.clientY;
-    const outside=route.side?x>route.side:route.narrow?y>2*route.finishY-route.top:x>route.target.cx+.74*route.target.width;
-    if(outside || y<route.top || !e.isPrimary || cloud.paused || !sparks || stopped ||
-       !(e.target instanceof Element) ||
-       e.target.closest('header,a,button,footer,.invitation,#contact-label,dialog') || !canRun()){
-      liftBrush();return;
-    }
+    if(!overCloud(e)){liftBrush();return}
+    // Let the centre refill under a stationary cursor after a click. Small
+    // duplicate move events can also arrive after a tap or layout change.
+    if(resting && Math.hypot(x-resting.x,y-resting.y)<3)return;
+    resting=null;
     cloud.tip={x,y};
     cloud.ending=false;
     schedule();
   }
+  function launch(e){
+    const start=press;
+    press=null;
+    if(!start || e.pointerId!==start.id || !overCloud(e) ||
+       Math.hypot(e.clientX-start.x,e.clientY-start.y)>start.slop ||
+       (e.pointerType==='touch'&&e.timeStamp-start.time>550))return;
+    // Release the brush independently. Leaving the cloud does not cancel
+    // pulses already propagating through it.
+    cloud.tip=cloud.prior=null;cloud.ending=false;
+    resting={x:e.clientX,y:e.clientY};
+    if(waves.length===view.maxWaves)waves.shift();
+    waves.push({x:e.clientX/cssW-.5,y:.5-e.clientY/cssH,age:0});
+    schedule();
+  }
   function follow(e){
+    if(press && Math.hypot(e.clientX-press.x,e.clientY-press.y)>press.slop)press=null;
     if(!full.open&&view.progress>3.9){brush(e);return}
     if(e.pointerType==='touch')return;
     // WebKit can repeat the last position as the page scrolls beneath it.
@@ -859,10 +932,17 @@ void main(){
   }
   window.addEventListener('pointermove',follow,{passive:true});
   window.addEventListener('pointerdown',e=>{
-    if(!full.open&&view.progress>3.9)brush(e);
+    press=null;
+    if(e.button!==0 || e.ctrlKey || e.metaKey || e.altKey || !overCloud(e))return;
+    // Exclude the empty margins on wide screens and the copy next to the art.
+    if(Math.hypot(e.clientX-cloud.x,e.clientY-cloud.y)>cloud.radius)return;
+    press={x:e.clientX,y:e.clientY,id:e.pointerId,slop:e.pointerType==='touch'?12:6,time:e.timeStamp};
   },{passive:true});
-  window.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')liftBrush()},{passive:true});
-  window.addEventListener('pointercancel',liftBrush,{passive:true});
+  window.addEventListener('pointerup',e=>{
+    if(e.pointerType!=='mouse')liftBrush();
+    launch(e);
+  },{passive:true});
+  window.addEventListener('pointercancel',()=>{press=null;liftBrush()},{passive:true});
   document.documentElement.addEventListener('pointerleave',release);
   window.addEventListener('blur',release);
   // Inline, keep vertical page scrolling. In the expanded viewer two fingers zoom the model.
