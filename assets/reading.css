@@ -76,6 +76,11 @@ footer{color:#b2bfd8}
 footer .credit{color:#b0bed8}
 footer .top{color:var(--ice)}
 @media(min-width:961px){
+ footer>span{position:relative;isolation:isolate}
+ footer>span::before{
+  content:"";position:absolute;pointer-events:none;z-index:-1;inset:-1.35em -3em;
+  background:radial-gradient(ellipse closest-side,#030610eb 28%,#030610c7 72%,transparent)
+ }
  .works,.split{
   display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr);
   gap:var(--gutter);padding-block:var(--pad)
