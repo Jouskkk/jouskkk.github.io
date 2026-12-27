@@ -62,17 +62,13 @@
   $$('a[href="#publications"],.topics a').forEach(a=>a.addEventListener('click',()=>showList(a.hash)));
   window.addEventListener('hashchange',locationChanged);
   locationChanged();
-  const backdrop=$('meta[name="theme-color"]');
   let scheduled=false;
   function updateBar(){
     scheduled=false;
     header.classList.toggle('scrolled',scrollY>28);
     const barHeight=header.getBoundingClientRect().height;
-    // Anchor scrolling can round a fractional header height to the next CSS pixel.
-    const dark=sections[0].getBoundingClientRect().bottom>barHeight+1;
-    header.classList.toggle('over-hero',dark);
-    const theme=dark?'#030610':'#f6f6f3';
-    if(backdrop.content!==theme)backdrop.content=theme;
+    const range=document.documentElement.scrollHeight-innerHeight;
+    header.style.setProperty('--read',String(Math.min(1,Math.max(0,scrollY/Math.max(1,range)))));
     const atRule=sections.slice(1).some(s=>Math.abs(s.getBoundingClientRect().top-barHeight)<2);
     header.classList.toggle('ruled',atRule);
     const top=innerHeight*.34;
@@ -93,6 +89,7 @@
   function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(updateBar)}}
   window.addEventListener('scroll',schedule,{passive:true});
   window.addEventListener('resize',schedule);
+  new ResizeObserver(schedule).observe(document.querySelector('main'));
   updateBar();
 
   const ref=$('#reference'),pre=ref.querySelector('pre'),copy=$('#copy-ref'),copyLabel=copy.querySelector('span');

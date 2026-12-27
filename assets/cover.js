@@ -5,6 +5,10 @@
   const stage=frame.querySelector('.macro');
   const canvas=stage.querySelector('.protein');
   const full=document.querySelector('#stage-full');
+  const scene=stage.querySelector('.scene');
+  const page=document.querySelector('main');
+  const chapters=['publications','research','about','contact'].map(id=>document.getElementById(id));
+  const bar=document.querySelector('header');
   const idle=stage.querySelector('[data-spin]');
   const intro=document.querySelector('#home .intro');
   const portrait=matchMedia('(max-width:479px), (orientation:portrait)');
@@ -274,6 +278,74 @@ void main(){
     gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
   }
 
+  // Measure section boundaries when layout changes. The scroll handler does no
+  // layout reads beyond scrollY, and never intercepts native page scrolling.
+  const mix=(a,b,t)=>a+(b-a)*t;
+  function smooth(a,b,y){
+    const t=clamp((y-a)/Math.max(1,b-a),0,1);
+    return t*t*(3-2*t);
+  }
+  const detail=document.querySelector(".exhibit");
+  const route={};
+  const camera={page:0,angle:0,tilt:0,roll:0,x:0,y:0,scale:1,mix:0};
+  let movingPage=false,finishScroll=0;
+  function measure(){
+    if(full.open)return;
+    const y=scrollY;
+    const top=bar.getBoundingClientRect().height;
+    route.h=Math.max(1,innerHeight-top);
+    route.fold=frame.getBoundingClientRect().bottom+y;
+    const plot=detail.getBoundingClientRect();
+    route.detailIn=plot.top+y-top;
+    route.detailOut=plot.bottom+y-top;
+    route.end=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+    route.mobile=innerWidth<=960;
+    route.starts=chapters.map(el=>el.getBoundingClientRect().top+y-top);
+    locate();
+  }
+  function locate(){
+    if(!route.starts || full.open)return;
+    const {h,end,mobile,starts:[pub,research,about,contact]}=route;
+    const y=clamp(scrollY,0,end);
+    const opening=smooth(0,pub,y);
+    const reading=smooth(pub,research,y);
+    const middle=smooth(research,about,y);
+    const close=smooth(Math.min(about,end-h*.66),Math.min(end,contact),y);
+    const focus=smooth(route.detailIn-h*1.19,route.detailIn-h*.71,y)*
+      (1-smooth(route.detailOut-h*.57,route.detailOut-h*.02,y));
+    const shade=smooth(0,Math.min(pub*.48,h*.45),y);
+    const past=y>=pub-1;
+    camera.page=y;
+    if(!stopped){
+      camera.mix=smooth(pub*.15,pub,y);
+      camera.angle=1.17*opening+.84*reading+.88*middle+.74*close;
+      camera.tilt=-.38*opening+.48*reading-.28*middle+.22*close;
+      camera.roll=.26*opening+.32*reading-.48*middle-.38*close;
+      camera.x=mobile ? .9-.77*reading+.67*middle-.4*close : -.86+.14*reading-.34*focus-.17*middle+.14*close;
+      camera.y=mobile ? .06+.2*reading-.4*middle+.12*close : -.56+.33*reading-.17*middle+.54*close;
+      camera.scale=mobile ? .94-.2*reading+.24*middle : .76+.08*reading-.12*middle+.25*close;
+    }
+    const strength=stopped ? .31 : (mobile ? .59 : .98)-focus*(mobile ? .5 : .92);
+    scene.style.setProperty('--strength',mix(1,strength,shade).toFixed(4));
+    scene.style.setProperty('--still',mix(1,.16,shade).toFixed(4));
+    scene.style.setProperty('--fold',Math.max(0,route.fold-y)+'px');
+    scene.classList.toggle('past',past);
+    const tab=available&&!past?0:-1;
+    if(canvas.tabIndex!==tab)canvas.tabIndex=tab;
+  }
+  function onScroll(){
+    if(full.open)return;
+    const last=camera.page;
+    locate();
+    if(last===camera.page||!available||stopped)return;
+    if(economy){
+      movingPage=true;
+      clearTimeout(finishScroll);
+      finishScroll=setTimeout(()=>{movingPage=false;schedule()},160);
+    }
+    schedule();
+  }
+
   // Perspective bounds of the real geometry, including the atom layer.
   // Framing is independent of the displayed representation and never stretches it.
   function paint(mat){
@@ -299,6 +371,10 @@ void main(){
       s=distance*(vertical?1.08:1.25);
       dx=vertical?.075:.36;
       dy=vertical?1-1.34*headroom:.024;
+      const readingScale=route.mobile ? Math.min(w/57,h/52) : Math.min(w/93,h/53);
+      s=mix(s,readingScale*camera.scale,camera.mix);
+      dx=mix(dx,camera.x,camera.mix);
+      dy=mix(dy,camera.y,camera.mix);
     }
     const cut=122*(sweep*sweep*(3-2*sweep)-.5);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -317,7 +393,7 @@ void main(){
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(dust.p);gl.bindVertexArray(dust.vao);
-      gl.uniform2f(dust.u.lens,lampX,-lampY);
+      gl.uniform2f(dust.u.lens,lampX+.64*camera.angle,-lampY-.87*camera.roll);
       gl.uniform1f(dust.u.pixelScale,w/cssW*clamp(cssW/1140,.86,1.6));
       gl.drawArrays(gl.POINTS,0,Math.round(clamp(cssW*cssH/2400,125,860)));
       bind(aura);gl.drawArrays(gl.POINTS,0,aura.count);
@@ -328,7 +404,7 @@ void main(){
     if(sweep>0){bind(dots);gl.drawArrays(gl.POINTS,0,dots.count)}
   }
 
-  let available=false,visible=false,starting=false,job=0,stamp=0,cssH=1,cssW=1;
+  let available=false,starting=false,job=0,stamp=0,cssH=1,cssW=1;
   let headroom=.45,lampX=0,lampY=0;
   let stopped=reduced.matches,drag=null,moved=false,tracked=false,changed=false;
   let zoom=1,zoomGoal=1,sweep=0,look=0,elapsed=0,originX=0,originY=0;
@@ -339,7 +415,7 @@ void main(){
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w || !h)return;
-    cssW=w;cssH=h;
+    cssW=w;cssH=h;measure();
     if(!full.open){
       headroom=clamp(intro.offsetTop/h,.22,.75);
       const edge=intro.offsetLeft+intro.offsetWidth;
@@ -347,7 +423,7 @@ void main(){
       stage.style.setProperty('--copy-top',intro.offsetTop+'px');
     }
     if(!available)return;
-    resolution((!stopped && !tracked) || Boolean(drag || pinchStart));
+    resolution((!stopped && !tracked && camera.page===0) || movingPage || Boolean(drag || pinchStart));
     draw();
   }
   function resolution(moving){
@@ -359,14 +435,17 @@ void main(){
     if(canvas.width!==nx || canvas.height!==ny){canvas.width=nx;canvas.height=ny}
     gl.viewport(0,0,nx,ny);
   }
-  function draw(){paint(rotate(basis,offsetX,offsetY))}
+  function draw(){
+    const pose=rotate(basis,offsetX,offsetY);
+    paint(camera.angle===0?pose:rotate(pose,camera.angle,camera.tilt,camera.roll));
+  }
   function freeze(){
     basis=rotate(basis,offsetX,offsetY);
     offsetX=offsetY=goalX=goalY=0;
     tracked=false;
   }
   function canRun(){
-    return available && (visible||full.open) && !document.hidden &&
+    return available && !document.hidden &&
       !document.querySelector('dialog[open]:not(#stage-full)');
   }
   function schedule(){
@@ -376,7 +455,7 @@ void main(){
     job=0;
     if(!canRun()){stamp=0;return}
     const dt=stamp?Math.min(economy?115:55,now-stamp):16;
-    const idleMove=!tracked&&!drag&&!stopped;
+    const idleMove=!tracked&&!drag&&!stopped&&(full.open||camera.page===0);
     if(stamp&&idleMove&&dt<30&&look===sweep&&zoom===zoomGoal){schedule();return}
     stamp=now;
     // Hover takes control immediately. Holding still leaves a completely still image.
@@ -394,7 +473,7 @@ void main(){
     zoom=reduced.matches?zoomGoal:settle(zoom,zoomGoal);
     sweep=reduced.matches?look:sweep+clamp(look-sweep,-dt/560,dt/560);
     const active=idleMove || (!stopped&&!drag&&(lampX!==goalX||lampY!==goalY)) || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep;
-    const moving=active || Boolean(drag || pinchStart);
+    const moving=active || movingPage || Boolean(drag || pinchStart);
     if(economy && light!==moving)resolution(moving);
     draw();
     if(active)schedule();
@@ -404,7 +483,7 @@ void main(){
   function sync(){
     stage.classList.toggle('stopped',stopped);
     stage.classList.toggle('atomic',look===1);
-    label(idle,stopped?text('开启跟随和缓慢转动','Enable pointer tracking and drift'):text('暂停跟随和缓慢转动','Pause pointer tracking and drift'));
+    label(idle,stopped?text('开启鼠标跟随、滚动转动和缓慢转动','Resume pointer, scroll and idle motion'):text('暂停鼠标跟随、滚动转动和缓慢转动','Pause pointer, scroll and idle motion'));
     label(fitting,full.open?text('退出大图','Exit expanded view'):text('展开三维模型','Expand 3D view'));
     near.disabled=zoomGoal>=2.75;far.disabled=zoomGoal<=.75;
     for(const el of looks)el.setAttribute('aria-pressed',String((el.dataset.look==='atoms')===Boolean(look)));
@@ -412,12 +491,13 @@ void main(){
   }
   function toggle(){
     if(!stopped)freeze();
-    stopped=!stopped;
+    stopped=!stopped;locate();
     elapsed=0;originX=originY=0;
     sync();
   }
   function restore(){
     changed=false;tracked=false;drag=null;
+    if(stopped)camera.angle=camera.roll=camera.tilt=camera.mix=0;
     basis=initial();offsetX=offsetY=goalX=goalY=elapsed=originX=originY=lampX=lampY=0;
     zoomGoal=1;sync();
   }
@@ -436,6 +516,7 @@ void main(){
     if(full.open){full.close();return}
     if(!available)return;
     returnFocus=document.activeElement===fitting?fitting:canvas;
+    canvas.tabIndex=0;
     tracked=true;goalX=offsetX;goalY=offsetY;
     full.append(stage);
     full.showModal();
@@ -468,7 +549,8 @@ void main(){
   function follow(e){
     if(!available || stopped || drag || e.buttons || e.pointerType==='touch' || !canRun())return;
     if(!(e.target instanceof Element) || e.target.closest('button,.stage-actions,.representations'))return;
-    if(!full.open && !e.target.closest('#home,header.over-hero')){release();return}
+    if(!full.open && camera.page>cssH*.22)return;
+    if(!full.open && !e.target.closest('#home,header')){release();return}
     const [u,v]=aim(e);
     tracked=true;
     goalX=(u-originX)*1.12;
@@ -591,13 +673,13 @@ void main(){
   canvas.addEventListener('webglcontextrestored',start);
   document.addEventListener('visibilitychange',schedule);
   for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',schedule);
+  scene.classList.add('linked');
   const bounds=new ResizeObserver(resize);
   bounds.observe(canvas);bounds.observe(intro);
-  new IntersectionObserver(([entry])=>{
-    visible=entry.isIntersecting;
-    if(visible){
-      if(!starting)start();
-      if(available){draw();schedule()}
-    }
-  }).observe(frame);
+  const layout=new ResizeObserver(()=>{measure();schedule()});
+  for(const el of [page,bar,...chapters])layout.observe(el);
+  window.addEventListener('scroll',onScroll,{passive:true});
+  window.addEventListener('resize',resize);
+  window.addEventListener('pageshow',()=>{measure();schedule()});
+  measure();start();
 })();

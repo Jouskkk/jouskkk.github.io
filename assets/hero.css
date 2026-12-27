@@ -5,37 +5,38 @@
 #publications{border-top:0}
 header{margin-bottom:calc(-1 * var(--head))}
 .js header{transition:background .3s,color .2s}
-header.over-hero,.hero{
+header,.hero{
  --ink:#f6f9ff;--secondary:#c4cedf;--muted:#a6b2c4;--rule:#eaf1ff35;--focus:var(--ice);--accent:var(--ice);color:var(--ink)
 }
-header.over-hero{background:var(--night)}
-.js header.over-hero{background:transparent}
-.js header.over-hero.scrolled,.js header.over-hero.open{background:#040813ee;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-header.over-hero .brand img{filter:brightness(0) invert(1)}
-header.over-hero .lang .slash{color:#69768a}
-header.over-hero nav a:not([aria-current]){color:#cdd6e7}
-header.over-hero nav a:hover{color:#fff}
-header.over-hero .bar::after{background:#e0f0fc29}
-header.over-hero nav a[aria-current]::before{box-shadow:0 0 12px #45c8ff8c}
+header{background:var(--night)}
+.js header{background:transparent}
+.js header.scrolled,.js header.open{background:#040813ee;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+header .brand img{filter:brightness(0) invert(1)}
+header .lang .slash{color:#69768a}
+header nav a:not([aria-current]){color:#cdd6e7}
+header nav a:hover{color:#fff}
+header .bar::after{background:#e0f0fc29}
+header nav a[aria-current]::before{box-shadow:0 0 12px #45c8ff8c}
 @media(min-width:801px){
  .bar{display:grid;grid-template-columns:1fr auto 1fr}
  .brand{justify-self:start}
  .tools{justify-self:end}
 }
 @media(max-width:800px){
- header.over-hero.open nav{background:#040813f7}
+ header.open nav{background:#040813f7}
  html:not(.js) header{margin-bottom:0}
 }
 .hero{
  --rail:clamp(76px,10svh,108px);
- position:relative;isolation:isolate;overflow:hidden;
+ position:relative;isolation:isolate;
  display:grid;align-items:center;min-height:100vh;min-height:100svh;min-height:100dvh;
  box-sizing:border-box;padding:calc(var(--head) + 3.2svh) var(--edge) calc(var(--rail) + 3.2svh);
  background:var(--night)
 }
 .cover,.stage-frame{position:absolute;inset:0}
-.stage-frame .macro{
- --copy-edge:42vw;--copy-top:47%;
+.stage-frame .macro{--copy-edge:42vw;--copy-top:47%;overflow:visible;background:none}
+.scene{position:absolute;inset:0}
+.stage-frame .scene{
  background:
  radial-gradient(ellipse 24% 52% at 94% 58%,#0c55703d,transparent),
  radial-gradient(ellipse 41% 50% at 56% 90%,#29126854,transparent),
@@ -120,7 +121,7 @@ html[lang=en] .lead{line-height:1.66;letter-spacing:0}
 }
 @media (max-width:479px), (orientation:portrait){
  .hero{--rail:clamp(68px,8.9svh,98px);align-items:end;padding-top:max(28svh,var(--head));padding-bottom:calc(var(--rail) + clamp(29px,5vh,60px))}
- .stage-frame .macro{background:radial-gradient(ellipse 75% 55% at 60% 24%,#133869 0%,#081935 48%,#030610 89%)}
+ .stage-frame .scene{background:radial-gradient(ellipse 75% 55% at 60% 24%,#133869 0%,#081935 48%,#030610 89%)}
  .stage-frame .macro::after{
   background:
    linear-gradient(#030610f2,#030610ad calc(var(--head) - 9px),transparent calc(var(--head) + 9svh)),

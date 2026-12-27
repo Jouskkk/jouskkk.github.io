@@ -12,10 +12,12 @@ The protein fills the first screen behind the name and introduction. Move the po
 
 Switch between **Ribbon** and **Atoms** to see the same orientation in both views. PyMOL provided the ribbon mesh. The atom view uses 4,507 protein atom positions from the same chain, retaining alternative A where present. The spheres distinguish carbon, nitrogen, oxygen and sulfur. Sphere sizes, lighting and colors are illustrative. The soft glow and points of light behind the model are decorative. Only the camera moves, and the structure stays fixed.
 
-With the model focused, use the arrow keys to rotate, Space to pause or resume motion, Home to reset and Enter to expand. In the expanded view, use + and − to zoom and Escape to return. Reduced motion starts with tracking and drift paused. Use the play button to enable both.
+Scroll down to bring the publications into view. The camera follows your reading position, leaving room for the text. It draws back as the detailed model enters the research section and returns alongside the academic timeline. Drag the detailed model to take control of its orientation.
+
+With the model focused, use the arrow keys to rotate, Space to pause or resume motion, Home to reset and Enter to expand. In the expanded view, use + and − to zoom and Escape to return. Pause in the opening scene to stop automatic rotation, pointer tracking and scroll-driven rotation. The site starts paused when your device requests reduced motion.
 
 ## Serving the site
 
-GitHub Pages serves static files from the root of the main branch. No build is needed. The pages also work locally when the folder structure is preserved. Both WebGL 2 views share a single mesh download. A still from the same model appears during loading and on devices without WebGL 2. Rendering pauses outside the viewport. When the browser falls back to software graphics, motion uses a smaller drawing buffer and vertex lighting, then resolves to a detailed still frame.
+GitHub Pages serves static files from the root of the main branch. No build is needed. The pages also work locally when the folder structure is preserved. Both WebGL 2 views share a single mesh download. A still from the same model appears during loading and on devices without WebGL 2. The background settles when scrolling stops below the opening scene. The detail view draws only while visible. When the browser falls back to software graphics, motion uses a smaller drawing buffer and vertex lighting, then resolves to a detailed still frame.
 
 The site serves its own assets, including [Inter](assets/OFL-Inter.txt) and the display subset of [Noto Serif SC](assets/OFL-NotoSerifSC.txt) under the SIL Open Font License 1.1.

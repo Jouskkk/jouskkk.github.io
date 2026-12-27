@@ -3,14 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#030610">
+<meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex">
 <title>找不到页面 · Page not found · Siqi Liu</title>
 <link rel="icon" href="/assets/mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/edition.css">
+<link rel="stylesheet" href="/assets/edition.css?v=9">
 <style>
 main.wrap{min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding-block:40px}
 .mark{display:inline-flex;align-items:center;font-size:18px;font-weight:520;letter-spacing:-.03em;gap:12px;align-self:start}
-h1{font-size:clamp(98px,13vw,225px);letter-spacing:-.075em;margin:.27em 0 .16em -.043em}
+.mark img{filter:brightness(0) invert(1)}
+.cover-photo{opacity:.88;mask-image:linear-gradient(transparent,#000 28%,#000 67%,transparent)}
+h1{color:var(--accent);font-size:clamp(98px,13vw,225px);letter-spacing:-.075em;margin:.27em 0 .16em -.043em}
 p{font-size:clamp(17px,1.6vw,25px);font-weight:460;letter-spacing:-.02em}
 p span{color:var(--secondary)}
 .actions{margin:20px 0 38px}
@@ -23,7 +27,7 @@ p span{color:var(--secondary)}
 <h1>404</h1>
 <p>找不到这个页面。<br><span lang="en">Page not found.</span></p>
 <div class="actions"><a class="ink" href="/">返回中文主页 ↗</a><a class="ink" href="/en.html" lang="en">English home ↗</a></div>
-<img class="cover-photo" src="/assets/ribbon.webp" alt="MenD · PDB 2X7J">
+<img class="cover-photo" src="/assets/menD-wide.webp?v=8" alt="MenD · PDB 2X7J">
 </main>
 </body>
 </html>

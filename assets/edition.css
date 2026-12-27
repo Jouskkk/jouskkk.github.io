@@ -509,10 +509,14 @@ html:not(.js) .macro:not(.ready) .protein{visibility:hidden}
  .struct-info p,.struct-info h2+p,.struct-info .note{line-height:1.53;margin-top:.66em}
  .struct-info .links{gap:1px;padding-top:.45em;margin-top:.8em}
 }
+@media screen{
+ :root{--paper:#030610;--ink:#f5f8ff;--muted:#a9b8d2;--secondary:#c3cede;--rule:#bedcff30;--focus:#83e6ff;--accent:#80e8ff;color-scheme:dark}
+ ::selection{color:#fff;background:#2145ab}
+}
 @media print{
  @page{margin:16mm}
  html:root,body{--paper:#fff;--wide:100%;--sans:"Helvetica Neue",Arial,"Heiti SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;--serif:"Songti SC","SimSun",serif;--head:0px;--minor:9pt;--body:10pt;--sub:13pt;background:#fff;color:var(--ink);overflow:visible}
- header,.cover,.shortcuts,.discipline,.all-bib,.model,.controls,.left>.ink,.top,.ic,.copy-id output,.skip,dialog,dialog::backdrop,.switches sup,.switches h2+h2,.ref-links>*:not(:first-child){display:none!important}
+ header,.cover,.shortcuts,.discipline,.section-mark,.all-bib,.model,.controls,.left>.ink,.top,.ic,.copy-id output,.skip,dialog,dialog::backdrop,.switches sup,.switches h2+h2,.ref-links>*:not(:first-child){display:none!important}
  .ink,.switches a{min-height:0}
  .ink::after{display:none}
  .paper,.patent,.timeline article,.topics article,.split,footer{break-inside:avoid}

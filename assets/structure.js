@@ -1,5 +1,5 @@
 /* Ribbon view of 2X7J, chain A, from a PyMOL mesh. The geometry is fixed.
-   The ink shader shares geometry with the cover, while its GPU buffers are created on demand. */
+   The detailed view shares the cover mesh and creates its GPU buffers on demand. */
 (() => {
   'use strict';
   const host=document.querySelector('.viewer');
@@ -17,7 +17,9 @@
   let ready=false,playing=false,visible=false,started=false;
   let frame=0,last=0,drag=null,zoom=1,ratio=1;
   let rotation=identity(),opener=null,gl=null;
-  let count,uScale,uRotation,uOutline,uTurns;
+  let count,uScale,uRotation,uTurns;
+  const backdrop=document.querySelector('.macro');
+  let orbit=0,manual=false,scrollFrame=0;
 
   const vertex=`#version 300 es
   precision highp float;
@@ -27,7 +29,6 @@
   uniform vec3 turns;
   uniform vec2 scale;
   uniform mat3 rotation;
-  uniform float outline;
   out vec3 N;
   out float occ;
   out vec3 v;
@@ -40,38 +41,30 @@
     v=spin*(point/128.-vec3(2.,-1.,2.));
     N=spin*normal;
     occ=ao;
-    gl_Position=vec4((v.xy+N.xy*outline)*scale,(-v.z+outline*2.2)/80.,1.);
+    gl_Position=vec4(v.xy*scale,-v.z/80.,1.);
   }`;
   const fragment=`#version 300 es
   precision highp float;
   in vec3 N;
   in vec3 v;
   in float occ;
-  uniform float outline;
   out vec4 frag;
-  float grainAt(vec2 p){
-    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
-    q+=dot(q,q.yzx+33.33);
-    return fract((q.x+q.y)*q.z)-.5;
-  }
   void main(){
     vec3 n=normalize(N);
-    float depth=smoothstep(-28.,26.,v.z);
-    vec3 ink=mix(vec3(.024,.082,.55),vec3(.015,.15,.835),depth);
-    float grain=grainAt(gl_FragCoord.xy*.9);
-    if(outline>0.){
-      frag=vec4(ink*(.92+.1*grain),1.);
-      return;
-    }
-    float soft=.5+.5*dot(n,normalize(vec3(-.45,.87,.67)));
-    float rim=pow(1.-abs(n.z),2.);
-    float bounce=pow(max(0.,dot(n,normalize(vec3(.72,-.5,-.5)))),2.);
-    float light=clamp((.18+.85*soft+.12*bounce)*(.21+.92*pow(occ,.91))*(.88+.33*depth),0.,1.);
-    float density=clamp(1.22-1.22*light+.22*rim,.01,1.);
-    float dots=1.-smoothstep(density-.13,density+.13,grain+.5);
-    float shadows=clamp((density-.74)*3.8,0.,1.);
-    vec3 tone=mix(vec3(1.),ink*(1.-.28*shadows),mix(dots,density,.22))+.08*grain;
-    frag=vec4(tone,1.);
+    float depth=smoothstep(-29.,23.,v.z);
+    float rim=pow(1.-abs(n.z),1.6);
+    vec3 key=normalize(vec3(-.5,.84,.72));
+    float soft=.5+.5*dot(n,key);
+    float spec=pow(max(0.,dot(n,normalize(key+vec3(0.,0.,1.)))),32.);
+    float edge=pow(max(0.,dot(n,normalize(vec3(.82,.25,.51)))),3.);
+    float bottom=pow(max(0.,dot(n,normalize(vec3(-.25,-.85,.35)))),3.);
+    float tint=smoothstep(-29.,34.,v.x-v.y);
+    vec3 coat=mix(vec3(.31,.33,1.),vec3(.12,.82,1.),tint);
+    vec3 pearl=mix(vec3(.69,.76,1.),vec3(.72,1.,1.),tint);
+    vec3 color=coat*(.13+.73*soft*soft+.22*bottom)+vec3(.38,.21,1.)*bottom*.5;
+    color+=pearl*(spec*.94+edge*.59+.51*rim);
+    color*=mix(.26,1.47,depth)*(.22+.78*occ);
+    frag=vec4(pow(max(color,vec3(0.)),vec3(.78)),1.);
   }`;
   function compile(type,source) {
     const shader=gl.createShader(type);
@@ -94,7 +87,6 @@
     if(!gl.getProgramParameter(prog,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(prog));
     gl.useProgram(prog);
     uRotation=gl.getUniformLocation(prog,'rotation');
-    uOutline=gl.getUniformLocation(prog,'outline');
     uScale=gl.getUniformLocation(prog,'scale');
     uTurns=gl.getUniformLocation(prog,'turns');
     buffer(gl.ARRAY_BUFFER,pos);
@@ -111,18 +103,27 @@
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const scale=zoom/(48*Math.max(1,ratio));
     gl.uniform2f(uScale,scale,scale*ratio);
-    gl.uniform3f(uTurns,2.7,.5,.6);
+    gl.uniform3f(uTurns,2.7+.18*orbit,.5+.62*orbit,.6+.12*orbit);
     gl.uniformMatrix3fv(uRotation,false,rotation);
-    // A thin offset back layer outlines the projected ribbon.
-    gl.uniform1f(uOutline,.119);
-    gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
-    gl.uniform1f(uOutline,0);
     gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_SHORT,0);
   }
+  // Stop following the page as soon as the reader takes over the detail view.
+  function followPage(){
+    scrollFrame=0;
+    if(!ready||!visible||manual||playing||dialog.open||document.hidden||
+       reduced.matches||backdrop.classList.contains('stopped'))return;
+    const rect=canvas.getBoundingClientRect();
+    const next=Math.max(-1,Math.min(1,(innerHeight-rect.top-rect.bottom)/(innerHeight+rect.height)));
+    if(Math.abs(orbit-next)>.0001){orbit=next;draw()}
+  }
+  function scroll(){
+    if(visible && !manual && !scrollFrame)scrollFrame=requestAnimationFrame(followPage);
+  }
+  window.addEventListener('scroll',scroll,{passive:true});
   function size(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h||!ready)return;
-    const dpr=Math.min(2.7,Math.max(1.75,window.devicePixelRatio||1),2000/Math.max(w,h));
+    const dpr=Math.min(2.7,Math.max(1.65,window.devicePixelRatio||1),2000/Math.max(w,h));
     const nx=Math.round(w*dpr),ny=Math.round(h*dpr);
     if(canvas.width!==nx||canvas.height!==ny){canvas.width=nx;canvas.height=ny}
     ratio=w/h;
@@ -161,7 +162,7 @@
     zoomIn.disabled=zoom>=2.5;zoomOut.disabled=zoom<=.75;
     host.style.setProperty('--mag',zoom);draw();
   }
-  function home(){stop();rotation=identity();setZoom(1)}
+  function home(){stop();orbit=0;manual=true;rotation=identity();setZoom(1)}
   let stillOnly=false,detailRequested=false;
   function detail(){
     if(detailRequested||!stillOnly||!dialog.open)return;
@@ -185,7 +186,7 @@
       load(mesh);
       ready=true;stillOnly=false;
       host.classList.add('live');
-      canvas.tabIndex=0;size();update();
+      canvas.tabIndex=0;size();update();scroll();
     }catch(error){console.warn('Showing the still image of MenD',error);fallback()}
   }
   function start(){
@@ -218,11 +219,11 @@
   zoomOut.addEventListener('click',()=>setZoom(zoom-.25));
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()});
   canvas.addEventListener('webglcontextrestored',prepare);
-  play.addEventListener('click',()=>{playing=!playing;update()});
+  play.addEventListener('click',()=>{manual=true;playing=!playing;update()});
   reset.addEventListener('click',home);
   canvas.addEventListener('pointerdown',e=>{
     if(!e.isPrimary||e.button!==0)return;
-    stop();drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);
+    manual=true;stop();drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);
   });
   canvas.addEventListener('pointermove',e=>{
     if(!drag||!e.isPrimary||!canvas.hasPointerCapture(e.pointerId))return;
@@ -233,7 +234,7 @@
   canvas.addEventListener('lostpointercapture',()=>{drag=null});
   canvas.addEventListener('keydown',e=>{
     const dirs={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
-    if(Object.hasOwn(dirs,e.key)){stop();turn(...dirs[e.key].map(v=>v*.16))}
+    if(Object.hasOwn(dirs,e.key)){manual=true;stop();turn(...dirs[e.key].map(v=>v*.16))}
     else if(e.key==='Home')home();
     else if(dialog.open&&(e.key==='+'||e.key==='='))zoomIn.click();
     else if(dialog.open&&e.key==='-')zoomOut.click();
@@ -244,7 +245,7 @@
   new ResizeObserver(size).observe(canvas);
   new IntersectionObserver(([entry])=>{
     visible=entry.isIntersecting;
-    if(visible)start();
+    if(visible){start();scroll()}
     update();
   }).observe(host);
   document.addEventListener('visibilitychange',update);
