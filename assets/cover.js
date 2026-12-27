@@ -26,6 +26,9 @@
   const near=stage.querySelector('[data-near="in"]');
   const far=stage.querySelector('[data-near="out"]');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  // Reading MediaQueryList.matches inside every frame can consume a pending
+  // change in Chromium. Sample it once, then only accept preference events.
+  let reduceMotion=reduced.matches;
   const zh=document.documentElement.lang.startsWith('zh');
   const text=(cn,en)=>zh?cn:en;
   const clamp=(x,l,r)=>Math.max(l,Math.min(x,r));
@@ -593,7 +596,7 @@ void main(){
   let available=false,starting=false,job=0,stamp=0,cssH=1,cssW=1;
   let headroom=.45,lampX=0,lampY=0;
   let driftX=0,driftY=0;
-  let stopped=reduced.matches,drag=null,moved=false,tracked=false,changed=false;
+  let stopped=reduceMotion,drag=null,moved=false,tracked=false,changed=false;
   let zoom=1,zoomGoal=1,sweep=0,look=0,elapsed=0,originX=0,originY=0;
   let offsetX=0,offsetY=0,goalX=0,goalY=0,basis=identity,returnFocus=null;
   let pagePhase=-1,choice=null,lastMode=null;
@@ -708,9 +711,9 @@ void main(){
     if(!stopped && !drag){
       lampX=settle(lampX,goalX);lampY=settle(lampY,goalY);
     }
-    zoom=reduced.matches?zoomGoal:settle(zoom,zoomGoal);
+    zoom=reduceMotion?zoomGoal:settle(zoom,zoomGoal);
     if(sweep!==look){
-      sweep=reduced.matches?look:sweep+clamp(look-sweep,-dt/560,dt/560);
+      sweep=reduceMotion?look:sweep+clamp(look-sweep,-dt/560,dt/560);
       display(sweep);
     }
     const yaw=view.sway[0],pitch=view.sway[1];
@@ -974,7 +977,10 @@ void main(){
       loadSurface(ribbon);
     }catch(error){console.warn('MenD · static view',error);fallback()}
   }
-  reduced.addEventListener('change',()=>{if(reduced.matches && !stopped)toggle()});
+  reduced.addEventListener('change',event=>{
+    reduceMotion=event.matches;
+    if(reduceMotion&&!stopped)toggle();
+  });
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()});
   canvas.addEventListener('webglcontextrestored',start);
   window.addEventListener('mend-color',schedule);
