@@ -7,6 +7,17 @@ window.menDGeometry = (() => {
     const compressed = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
     const data = await new Response(stream).arrayBuffer();
+    if(shell==='motion'){
+      if(data.byteLength!==322518*2)throw Error('Invalid 2X7J motion mesh');
+      const steps=new Int16Array(data),indices=new Uint32Array(steps.length);
+      let index=0;
+      for(let i=0;i<steps.length;i++){
+        index+=steps[i];
+        if(index<0||index>=113090)throw Error('Invalid ribbon vertex');
+        indices[i]=index;
+      }
+      return indices;
+    }
     if(shell==='potential'){
       if(data.byteLength!==53904)throw Error('Invalid 2X7J field');
       const values=new Int8Array(data);
@@ -43,13 +54,13 @@ window.menDGeometry = (() => {
   }
   return function(shell=false){
     if(pending.has(shell))return pending.get(shell);
-    const esp=shell==='potential';
-    const key=esp?'showMenDPotential':shell?'showMenDSurface':'showMenD';
+    const esp=shell==='potential',motion=shell==='motion';
+    const key=motion?'showMenDMotion':esp?'showMenDPotential':shell?'showMenDSurface':'showMenD';
     const task=new Promise((resolve,reject)=>{
       if(!window.DecompressionStream)throw Error('DecompressionStream unavailable');
       const script=document.createElement('script');
       window[key]=text=>{delete window[key];resolve(unpack(text,shell))};
-      script.src=esp?'assets/menD-potential.js':shell?'assets/menD-surface.js':'assets/mend.js?v=21';
+      script.src=motion?'assets/mend-motion.js':esp?'assets/menD-potential.js':shell?'assets/menD-surface.js':'assets/mend.js?v=21';
       if(shell)script.fetchPriority='low';
       script.onload=script.onerror=()=>{
         if(window[key]){delete window[key];reject(Error('2X7J mesh unavailable'))}

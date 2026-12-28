@@ -224,6 +224,7 @@ footer .top{color:var(--ice)}
 /* The last two sections reserve space only while the scroll model is enabled. */
 .stage-frame .scene.linked::after{opacity:var(--veil,1)}
 .charge-frame{width:100%;min-width:0}
+.charge-legend{display:contents}
 .charge-view{pointer-events:none}
 .charge-key{
  display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;
@@ -378,10 +379,13 @@ footer .top{color:var(--ice)}
 }
 .journey.carry #about .left{grid-column:2;position:static;isolation:auto}
 .journey.carry #about .timeline{grid-column:2}
-.journey.carry .charge-frame{position:absolute;top:min(50%,calc(50svh - var(--head)/2 + 27px));left:0;width:34%;transform:translateY(-50%)}
+.journey.carry .charge-frame{position:absolute;top:min(50%,calc(50svh - var(--head)/2 + 27px));left:0;width:34%}
+.journey.carry .charge-view{transform:translateY(-50%)}
+.journey.carry .charge-legend{display:block;position:absolute;left:0;bottom:calc(150% + 12px);width:100%;pointer-events:none}
+.journey.carry .charge-legend::after{content:"";display:block;height:var(--dock-distance,0px)}
 .journey.carry .charge-key{
- position:absolute;left:0;bottom:calc(100% + 12px);opacity:var(--label,0);
- transform:translateY(var(--rise,0));justify-content:center;width:100%;text-align:center
+ position:sticky;top:var(--legend-top);pointer-events:auto;opacity:var(--label,0);
+ justify-content:center;width:100%;text-align:center
 }
 .journey.carry .charge-view{height:auto;width:100%;max-height:max(128px,calc(100svh - var(--head) - 97px));aspect-ratio:1;margin:0}
 @media(max-width:960px){

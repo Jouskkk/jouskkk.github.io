@@ -24,6 +24,7 @@
   const espChip=stage.querySelector('.esp-chip');
   const chargeFrame=document.querySelector('.charge-frame');
   const chargeView=chargeFrame.querySelector('.charge-view');
+  const chargeKey=chargeFrame.querySelector('.charge-key');
   const timeline=chapters[2].querySelector('.timeline');
   const near=stage.querySelector('[data-near="in"]');
   const far=stage.querySelector('[data-near="out"]');
@@ -59,7 +60,7 @@ vec3 illuminate(vec3 N,vec3 surface,vec3 position,float occlusion){
   vec4 glass=${fast?'vec4(mix(tones[1],tones[5],(.28+.72*daylight)*(.38+.58*occlusion)),.85+.47*(1.-occlusion))':'inside(N,position,v,occlusion)'};
   return mineralLight(N,surface,position,v,lens,occlusion,glass);
 }`;
-  const vertex=fast=>`#version 300 es
+  const vertex=(fast,motion=false)=>`#version 300 es
 precision highp float;
 layout(location=0) in vec3 point;
 layout(location=1) in vec3 normal;
@@ -71,12 +72,21 @@ centroid out vec3 position;
 out float phase;
 ${view.field}
 ${fast?view.color+lightModel(true)+'centroid out vec3 shaded;':'centroid out vec3 N; centroid out vec3 surface; centroid out float occlusion;'}
+${motion?`#define VERTEX_LIGHT
+#define BODY_LIGHTING
+#define MIP_REFRACTION
+${view.color}
+${view.mineral}
+${view.refraction(true,true)}
+centroid out vec3 body;`:''}
 void main(){
   vec3 local=point/128. - vec3(2.,-1.,2.);
   vec3 v=basis*local;
   position=v;
   phase=front(local);
   ${fast?'shaded=illuminate(basis*normal,local,v,ao);':'N=basis*normal; surface=local; occlusion=ao;'}
+  ${motion?`vec3 eye=normalize(vec3(-v.xy,225.-v.z));
+  body=mineralLight(N,local,v,eye,lens,ao,inside(N,v,eye,ao));`:''}
   float w=1.-v.z/225.;
   gl_Position=vec4(v.xy*fit-centre*w,-v.z/80.,w);
 }`;
@@ -91,6 +101,44 @@ void main(){
  if(phase>.034)discard;
  vec3 color=${fast?'shaded':'illuminate(N,surface,position,occlusion)'};
  frag=vec4(trace(color),1.);
+}`;
+
+  // Interpolate broad body lighting. Trace the ivory transmission and polish
+  // per pixel so overlapping folds and narrow reflections stay sharp in motion.
+  const motionFragment=`#version 300 es
+precision highp float;
+centroid in vec3 position;
+centroid in vec3 N;
+centroid in vec3 body;
+centroid in float occlusion;
+${view.color}
+${view.ribbon}
+${view.mineral}
+#define MIP_REFRACTION
+${view.refraction(true)}
+out vec4 frag;
+void main(){
+  if(phase>.034)discard;
+  vec3 eye=normalize(vec3(-position.xy,225.-position.z));
+  vec3 n=normalize(N);
+  if(dot(n,eye)<0.)n=-n;
+  vec3 r=reflect(-eye,n);
+  float edge=1.-clamp(dot(n,eye),0.,1.);
+  vec4 soft,sheen;
+  reflections(r,position*modelScale,soft,sheen);
+  vec3 finish;
+  if(porcelain>.5){
+    vec4 glass=inside(n,position,eye,occlusion);
+    float path=clamp(glass.w,.26,2.45),cream=smoothstep(.12,.89,1.-edge),depth=smoothstep(-27.,28.,position.z);
+    float through=.28+.72*exp(-.69*path);
+    vec3 wax=body+ivoryMix(through,cream)*ivoryTransmission(glass.rgb,path);
+    finish=polishedIvory(ivoryTone(wax,cream,depth,occlusion),edge,depth,occlusion,soft,sheen);
+  }else{
+    vec3 key=normalize(vec3(-.57+.28*lens.x,.87+.20*lens.y,.51));
+    finish=polishedColor(body,r,.046+.954*pow(edge,5.),smoothstep(.13,.90,occlusion),
+                         smoothstep(-28.,28.,position.z),lobe(r,key,7.),soft,sheen);
+  }
+  frag=vec4(trace(finish),1.);
 }`;
 
   // Soft background lights with parallax. Independent of the protein's atom data.
@@ -165,7 +213,7 @@ void main(){
 
   let gl, ribbon, quick, dots, hull, dust, aura, surface, sparks;
   let economy=false,light=false,slowFrames=0;
-  let scaled=false;
+  let scaled=false,polished=false;
   function program(vs,fs,shared,feedback){
     const p=gl.createProgram();
     for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
@@ -190,8 +238,10 @@ void main(){
     return {p,vao,u};
   }
   function data(target,array){
-    gl.bindBuffer(target,gl.createBuffer());
+    const buffer=gl.createBuffer();
+    gl.bindBuffer(target,buffer);
     gl.bufferData(target,array,gl.STATIC_DRAW);
+    return buffer;
   }
   function attribute(slot,n,kind,normalized,stride,offset){
     gl.enableVertexAttribArray(slot);
@@ -200,7 +250,23 @@ void main(){
   function meshBuffers(layer,mesh){
     data(gl.ARRAY_BUFFER,mesh.pos);attribute(0,3,gl.SHORT,false,0,0);
     data(gl.ARRAY_BUFFER,mesh.rgba);attribute(1,3,gl.BYTE,true,4,0);attribute(2,1,gl.UNSIGNED_BYTE,true,4,3);
-    data(gl.ELEMENT_ARRAY_BUFFER,mesh.indices);layer.count=mesh.indices.length;
+    layer.elements=data(gl.ELEMENT_ARRAY_BUFFER,mesh.indices);layer.count=mesh.indices.length;
+  }
+  async function loadMotion(owner){
+    if(economy||!owner.optics)return;
+    try{
+      const indices=await window.menDGeometry('motion');
+      if(!available||owner!==ribbon||gl.isContextLost())return;
+      const layer=program(vertex(false,true),motionFragment,owner.vao);
+      layer.u.film=gl.getUniformLocation(layer.p,'film');
+      layer.u.beneath=gl.getUniformLocation(layer.p,'beneath');
+      layer.count=indices.length;
+      layer.elements=data(gl.ELEMENT_ARRAY_BUFFER,indices);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,owner.elements);
+      gl.bindVertexArray(null);
+      owner.motion=layer;
+      schedule();
+    }catch(error){console.warn('MenD · full ribbon mesh in motion',error)}
   }
   async function loadCharge(owner){
     try{
@@ -247,12 +313,13 @@ void main(){
     space(!stopped);
     ribbon=program(vertex(false),fragment(false));
     meshBuffers(ribbon,mesh);
+    ribbon.multisampled=gl.getParameter(gl.SAMPLES)>1;
     try{ribbon.optics=view.optics(gl,ribbon,fs=>program(vertex(false),fs,ribbon.vao))}
     catch(error){console.warn('MenD · analytic light only',error)}
     try{ribbon.resolve=view.smoothEdges(gl,program)}
     catch(error){console.warn('MenD · hardware antialiasing only',error)}
     quick=null;
-    scaled=false;slowFrames=0;
+    scaled=polished=false;slowFrames=0;
     if(economy)quick=program(vertex(true),fragment(true),ribbon.vao);
     hull=window.menDBounds;
     if(!hull || hull.length<3)throw Error('Missing frame');
@@ -317,7 +384,10 @@ void main(){
       // The browser owns both the approach and the stationary part.
       const stickStart=route.starts[1]+route.inspection-route.target.cy;
       detail.style.setProperty('--dock-top',(route.target.cy-plot.width*.5)+'px');
-      detail.style.setProperty('--dock-distance',Math.max(0,route.starts[2]-stickStart)+'px');
+      const travel=Math.max(0,route.starts[2]-stickStart)+'px';
+      detail.style.setProperty('--dock-distance',travel);
+      chargeFrame.style.setProperty('--dock-distance',travel);
+      chargeFrame.style.setProperty('--legend-top',(route.target.cy-a.height*.5-12-chargeKey.offsetHeight)+'px');
       detail.style.setProperty('--mid-dock',plot.width*.5+'px');
     }
     // The contact heading marks the right edge of the art on short landscape
@@ -396,7 +466,6 @@ void main(){
         const keys=smooth(.24,.60,charge);
         chargeFrame.style.visibility=keys>0?'visible':'hidden';
         chargeFrame.style.setProperty('--label',keys);
-        chargeFrame.style.setProperty('--rise',(held-landing+Math.min(0,y-about))+'px');
         camera.ortho=y>=research;
         if(camera.ortho){
           camera.frame=1;
@@ -567,7 +636,13 @@ void main(){
       gl.enable(gl.DEPTH_TEST);
     }
     if(amount<1){
-      if(!light&&ribbon.optics)ribbon.optics(bind,s/w,s/h);
+      const front=polished?ribbon.motion:ribbon;
+      if(ribbon.boundElements!==front.elements){
+        gl.bindVertexArray(ribbon.vao);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,front.elements);
+        ribbon.boundElements=front.elements;
+      }
+      if(!light&&ribbon.optics)ribbon.optics(bind,s/w,s/h,front);
       else{
         bind(light?quick:ribbon);
         gl.enable(gl.CULL_FACE);
@@ -581,7 +656,7 @@ void main(){
       gl.disable(gl.CULL_FACE);
     }
     if(amount>0&&amount<2){bind(dots);gl.drawArrays(gl.POINTS,0,dots.count)}
-    if(!light && amount<=3 && ribbon.resolve)ribbon.resolve(white);
+    if(!light && (!polished||!ribbon.multisampled) && amount<=3 && ribbon.resolve)ribbon.resolve(white);
     if(amount>3){
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE,white?gl.ONE_MINUS_SRC_ALPHA:gl.ONE);
@@ -777,11 +852,15 @@ void main(){
     resolution((!stopped && !tracked && !view.choosing && camera.page===0) || movingPage || Boolean(drag || pinchStart));
     draw();
   }
+  function polishedMotion(moving){
+    return !!(moving&&!economy&&ribbon.motion&&(view.progress===0||(drag&&view.progress<1)));
+  }
   function resolution(moving){
     light=moving&&economy;
     scaled=moving&&!economy;
+    polished=polishedMotion(moving);
     const w=cssW,h=cssH;
-    const budget=light?1500000:economy?3350000:scaled?Math.max(1250000,Math.min(2400000,w*h*1.18)):6050000;
+    const budget=light?1500000:economy?3350000:scaled&&!polished?Math.max(1250000,Math.min(2400000,w*h*1.18)):6050000;
     const dpr=Math.min(Math.max(devicePixelRatio || 1,cssW<860?2.65:2),3,4096/w,3096/h,Math.sqrt(budget/(w*h)));
     const nx=Math.round(w*dpr),ny=Math.round(h*dpr);
     if(canvas.width!==nx || canvas.height!==ny){canvas.width=nx;canvas.height=ny}
@@ -790,14 +869,15 @@ void main(){
   // Keep the full material while moving. Use the cheaper shader only if the
   // reduced buffer still misses several frames in a row on a slow GPU.
   function motionQuality(moving,ms){
-    if(!economy&&moving&&!view.choosing&&view.progress<3&&ms>0&&ms<400){
+    const usePolish=polishedMotion(moving);
+    if(!usePolish&&!economy&&moving&&!view.choosing&&view.progress<3&&ms>0&&ms<400){
       slowFrames=ms>68?slowFrames+1:0;
       if(slowFrames>=8&&quick!==false){
         try{quick=program(vertex(true),fragment(true),ribbon.vao);economy=true}
         catch{quick=false}
       }
     }else slowFrames=0;
-    if(light!==(moving&&economy)||scaled!==(moving&&!economy))resolution(moving);
+    if(light!==(moving&&economy)||scaled!==(moving&&!economy)||polished!==usePolish)resolution(moving);
   }
   function draw(seconds=0){
     if(hiddenBackdrop&&!full.open)return;
@@ -1206,6 +1286,7 @@ void main(){
       if(!changed)basis=initial();
       canvas.tabIndex=0;
       resize();stage.classList.add('ready');view.control.hidden=false;sync();
+      loadMotion(ribbon);
       loadSurface(ribbon);
     }catch(error){console.warn('MenD · static view',error);fallback()}
   }
@@ -1239,7 +1320,7 @@ void main(){
   bounds.observe(canvas);bounds.observe(intro);
   window.addEventListener('mend-turn',schedule);
   const layout=new ResizeObserver(()=>{measure();schedule()});
-  for(const el of [page,bar,...chapters])layout.observe(el);
+  for(const el of [page,bar,chargeKey,...chapters])layout.observe(el);
   window.addEventListener('scroll',onScroll,{passive:true});
   window.addEventListener('resize',resize);
   window.addEventListener('pageshow',()=>{measure();schedule()});

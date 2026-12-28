@@ -226,6 +226,13 @@ window.menDView=(()=>{
           +.17*sin(f.y*1.87-f.z*1.31+sin(f.x*2.7))
           +.085*sin(f.x*4.27+f.z*3.11+1.73*sin(f.y*5.));
   }
+  vec3 polishedColor(vec3 body,vec3 r,float fr,float openness,float depth,float soft,vec4 wash,vec4 streak){
+    float window=lobe(r,vec3(-.9,.37,-.45),23.);
+    vec3 white=mix(tones[5],vec3(1.),.78);
+    float highlight=dot(streak,vec4(2.67,1.86,1.18,1.61))+.32*window+.23*wash.x;
+    float clearcoat=(.48+.52*openness)*(.50+.59*depth)*(.56+.43*clarity);
+    return mix(body,white,1.-exp(-highlight*clearcoat-.045*soft-.07*fr));
+  }
   vec3 coloredJade(vec3 N,vec3 local,vec3 pos,vec3 v,vec2 lamp,float ao,vec4 glass){
     vec3 n=normalize(N);
     if(dot(n,v)<0.)n=-n;
@@ -244,7 +251,6 @@ window.menDView=(()=>{
     float sky=lobe(r,vec3(.04,1.,-.38),6.);
     float soft=lobe(r,key,7.);
     float floorLight=lobe(r,vec3(-.33,-.81,.18),4.);
-    float window=lobe(r,vec3(-.9,.37,-.45),23.);
     float grazing=lobe(r,vec3(.64,-.48,-.72),12.);
     float openness=smoothstep(.13,.90,ao);
     float path=glass.w;
@@ -279,13 +285,38 @@ window.menDView=(()=>{
     float roll=.25*soft+.14*sky+.11*floorLight+.12*grazing;
     float glint=(.26+.66*openness)*roll+.33*fr;
     body=mix(body,white,clamp(glint,0.,.67));
-    float highlight=dot(streak,vec4(2.67,1.86,1.18,1.61))+.32*window+.23*wash.x;
-    float clearcoat=(.48+.52*openness)*(.50+.59*depth)*(.56+.43*clarity);
-    return mix(body,white,1.-exp(-highlight*clearcoat-.045*soft-.07*fr));
+    #ifdef BODY_LIGHTING
+      return body;
+    #else
+      return polishedColor(body,r,fr,openness,depth,soft,wash,streak);
+    #endif
   }
   // A view-dependent approximation of the white jade Cycles reference.
   // Normals and light directions are in camera coordinates. The AO and
   // material coordinates stay on the molecule when it turns.
+  float ivoryMix(float through,float cream){
+    return clarity*(.19+.37*through+.25*clarity*clarity)*(.56+.44*cream);
+  }
+  vec3 ivoryTransmission(vec3 light,float thickness){
+    return light*exp(-thickness*vec3(.231,.117,.152));
+  }
+  vec3 ivoryTone(vec3 lucent,float cream,float depth,float ao){
+    float Y=dot(lucent,vec3(.213,.715,.072));
+    lucent=mix(lucent,vec3(Y),(.05+.15*cream)*(.69+.31*depth));
+    lucent+=vec3(.018,-.007,.002)*cream;
+    lucent+=vec3(.055,.063,.062)*(ao-.63);
+    vec3 peak=max(lucent-.81,0.);
+    lucent=max(vec3(0.),lucent-peak+peak/(1.+peak*4.3));
+    return lucent;
+  }
+  vec3 polishedIvory(vec3 lucent,float edge,float depth,float ao,vec4 soft,vec4 sheen){
+    float fresnel=.029+.971*edge*edge*edge*edge*edge;
+    float reach=(.27+.73*ao)*(.56+.53*depth);
+    float gloss=dot(sheen,vec4(2.94,2.63,1.29,2.04))+dot(soft,vec4(.36,.27,.11,.09));
+    gloss*=reach*(.52+.64*clarity)*(.96+2.45*fresnel);
+    vec3 pearl=mix(vec3(.972,1.,.993),vec3(1.,.996,.967),sheen.x);
+    return mix(lucent,pearl,1.-exp(-gloss));
+  }
   vec3 whiteJade(vec3 normal,vec3 pos,vec3 v,float ao,vec4 glass){
     vec3 n=normalize(normal);
     if(dot(n,v)<0.)n=-n;
@@ -313,10 +344,12 @@ window.menDView=(()=>{
     float thickness=clamp(glass.w,.26,2.45);
     float thin=exp(-.69*thickness);
     float through=.28+.72*thin;
-    float wet=clarity*clarity;
-    vec3 transmitted=glass.rgb*exp(-thickness*vec3(.231,.117,.152));
-    float amount=clarity*(.19+.37*through+.25*wet)*(.56+.44*cream);
-    wax=mix(wax,transmitted,amount);
+    float amount=ivoryMix(through,cream);
+    #ifdef BODY_LIGHTING
+      wax*=1.-amount;
+    #else
+      wax=mix(wax,ivoryTransmission(glass.rgb,thickness),amount);
+    #endif
     // The white page is added after shading. Light on the back of the
     // fold is diffuse and green, separate from the warm key and white rim.
     float back=clamp(.54+.46*dot(-n,key),0.,1.);
@@ -331,8 +364,6 @@ window.menDView=(()=>{
     vec4 soft,sheen;
     reflections(r,offset,soft,sheen);
     float lit=.27+.73*ao;
-    float fresnel=.029+.971*edge*edge*edge*edge*edge;
-    float reach=lit*(.56+.53*depth);
     vec3 warm=vec3(1.,.977,.932),cool=vec3(.83,1.,.982);
     vec3 scattered=warm*(.072*soft.x)+cool*dot(soft.yzw,vec3(.148,.079,.042));
     scattered+=vec3(.049,.063,.061)*lobe(r,fill,24.);
@@ -342,17 +373,11 @@ window.menDView=(()=>{
     wax+=thin*clarity*vec3(.079,.125,.10)*(wrap*rim+.67*back*edge*edge);
     // Keep the surrounding celadon visible even on nearly white lit faces.
     wax-=vec3(.031,.019,.021)*(.45+.55*clarity)*(.42+.58*f);
-    vec3 lucent=wax;
-    float Y=dot(lucent,vec3(.213,.715,.072));
-    lucent=mix(lucent,vec3(Y),(.05+.15*cream)*(.69+.31*depth));
-    lucent+=vec3(.018,-.007,.002)*cream;
-    lucent+=vec3(.055,.063,.062)*(ao-.63);
-    vec3 peak=max(lucent-.81,0.);
-    lucent=max(vec3(0.),lucent-peak+peak/(1.+peak*4.3));
-    float gloss=dot(sheen,vec4(2.94,2.63,1.29,2.04))+dot(soft,vec4(.36,.27,.11,.09));
-    gloss*=reach*(.52+.64*clarity)*(.96+2.45*fresnel);
-    vec3 pearl=mix(vec3(.972,1.,.993),vec3(1.,.996,.967),sheen.x);
-    return mix(lucent,pearl,1.-exp(-gloss));
+    #ifdef BODY_LIGHTING
+      return wax;
+    #else
+      return polishedIvory(ivoryTone(wax,cream,depth,ao),edge,depth,ao,soft,sheen);
+    #endif
   }
   vec3 mineralLight(vec3 N,vec3 local,vec3 pos,vec3 v,vec2 lamp,float ao,vec4 glass){
     if(porcelain>.5)return whiteJade(N,pos,v,ao,glass);
@@ -398,7 +423,7 @@ window.menDView=(()=>{
     }
     frag=vec4(body,1.);
   }`;
-  const refraction=perspective=>`
+  const refraction=(perspective,atVertex=false)=>`
   uniform highp sampler2D exitMap;
   uniform sampler2D beneath;
   uniform vec4 film;
@@ -410,7 +435,7 @@ window.menDView=(()=>{
     vec3 sky=mix(tones[1]*.45+tones[0],vec3(1.),daylight);
     if(porcelain>.5)sky=mix(vec3(.32,.48,.45),vec3(.985,1.,.98),daylight);
     if(film.x==0.)return vec4(sky,estimated);
-    vec2 uv=gl_FragCoord.xy*film.xy;
+    vec2 uv=${atVertex?'(position.xy*fit/(1.-position.z/225.)-centre)*.5+.5':'gl_FragCoord.xy*film.xy'};
     vec2 size=vec2(textureSize(exitMap,0));
     vec2 grid=uv*size-.5;
     vec2 f=fract(grid),p=(floor(grid)+.5)/size;
@@ -425,12 +450,19 @@ window.menDView=(()=>{
     vec4 confidence=smoothstep(.025,.21,gap)*(1.-smoothstep(2.4,3.6,gap))*smoothstep(.08,.52,face);
     vec4 samples=mix(vec4(estimated),gap,.72*confidence);
     float path=mix(mix(samples.x,samples.y,f.x),mix(samples.z,samples.w,f.x),f.y);
+    #ifdef BODY_LIGHTING
+      // The ivory front resolves the refracted layer per pixel.
+      if(porcelain>.5)return vec4(0.,0.,0.,path);
+    #endif
     vec3 ray=refract(-eye,n,mix(.62,.709,porcelain));
     vec2 hit=uv+(ray.xy+eye.xy)*film.zw*(.42+min(path,1.8)*.61);
     // Integrate the background over a cone. Its footprint scales with
     // thickness and the projected strand width, not the device pixel ratio.
     float pixels=film.z*float(textureSize(beneath,0).x);
     float cone=max(1.,pixels*(.115+.245*min(path,1.7))*mix(1.64,.46+.215*porcelain,clarity));
+    #ifdef MIP_REFRACTION
+      vec4 sampleColor=textureLod(beneath,hit,max(1.13,log2(cone)));
+    #else
     float lod=max(0.,log2(cone)-1.13);
     vec2 span=.56*cone/vec2(textureSize(beneath,0));
     vec2 a=span*vec2(.93,.36),b=span*vec2(-.36,.93);
@@ -439,13 +471,13 @@ window.menDView=(()=>{
                        textureLod(beneath,hit+b,lod)+textureLod(beneath,hit-b,lod));
     sampleColor+=.0625*(textureLod(beneath,hit+a+b,lod)+textureLod(beneath,hit-a+b,lod)+
                         textureLod(beneath,hit+a-b,lod)+textureLod(beneath,hit-a-b,lod));
+    #endif
     vec3 light=sampleColor.rgb+sky*(1.-sampleColor.a);
     return vec4(light,path);
   }`;
   function optics(gl,owner,compile){
-    const source=owner.p||owner.program;
-    const film=gl.getUniformLocation(source,'film');
-    const belowUnit=gl.getUniformLocation(source,'beneath');
+    owner.u.film=gl.getUniformLocation(owner.p||owner.program,'film');
+    owner.u.beneath=gl.getUniformLocation(owner.p||owner.program,'beneath');
     const exit=compile(exitFragment),below=compile(belowFragment);
     const fb=gl.FRAMEBUFFER,tex=gl.TEXTURE_2D,rb=gl.RENDERBUFFER;
     const back=gl.createFramebuffer(),rear=gl.createFramebuffer();
@@ -475,13 +507,13 @@ window.menDView=(()=>{
       valid=valid && gl.checkFramebufferStatus(fb)===gl.FRAMEBUFFER_COMPLETE;
       gl.bindTexture(tex,null);gl.bindRenderbuffer(rb,null);gl.bindFramebuffer(fb,null);
     }
-    const draw=()=>gl.drawElements(gl.TRIANGLES,owner.count,gl.UNSIGNED_INT,0);
-    return (bind,scaleX,scaleY)=>{
+    return (bind,scaleX,scaleY,front=owner)=>{
+      const draw=()=>gl.drawElements(gl.TRIANGLES,front.count,gl.UNSIGNED_INT,0);
       const W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;
-      const ratio=Math.min(.75,Math.sqrt(1820000/(W*H)));
+      const ratio=Math.min(front===owner ? .75 : .44,Math.sqrt(1820000/(W*H)));
       gl.activeTexture(gl.TEXTURE0);
       allocate(Math.max(1,Math.round(W*ratio)),Math.max(1,Math.round(H*ratio)));
-      if(!valid){bind(owner);gl.uniform4f(film,0,0,0,0);draw();return}
+      if(!valid){bind(front);gl.uniform4f(front.u.film,0,0,0,0);draw();return}
       gl.viewport(0,0,w,h);
       gl.enable(gl.CULL_FACE);
       gl.cullFace(gl.FRONT);
@@ -497,9 +529,9 @@ window.menDView=(()=>{
       gl.viewport(0,0,W,H);
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(tex,image);
       gl.generateMipmap(tex);
-      bind(owner);
-      gl.uniform1i(belowUnit,1);
-      gl.uniform4f(film,1/W,1/H,scaleX,scaleY);
+      bind(front);
+      gl.uniform1i(front.u.beneath,1);
+      gl.uniform4f(front.u.film,1/W,1/H,scaleX,scaleY);
       draw();
       gl.disable(gl.CULL_FACE);
       gl.bindTexture(tex,null);
