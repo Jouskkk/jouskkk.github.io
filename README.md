@@ -1,4 +1,4 @@
-# Siqi Liu · 刘思奇
+# Siqi Liu
 
 [中文主页](https://jouskkk.github.io/) · [English](https://jouskkk.github.io/en.html) · [BibTeX](https://jouskkk.github.io/assets/Siqi-Liu.bib)
 

@@ -52,18 +52,17 @@ header nav a[aria-current]::before{box-shadow:0 0 12px #45c8ff8c}
 .stage-frame .replica img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% center}
 .stage-frame .specimen,.stage-frame .gesture{display:none}
 .intro{position:relative;z-index:2;display:flex;flex-direction:column;align-items:start;pointer-events:none;width:fit-content;max-width:100%;min-width:0}
-.intro :is(a,.latin,.han,p){pointer-events:auto}
+.intro :is(a,.latin,p){pointer-events:auto}
 .discipline{
  display:flex;align-items:center;gap:1.05em;
  font:500 clamp(11px,.85vw,15px)/1.45 var(--sans);
  text-transform:uppercase;letter-spacing:.174em;color:#a3d8fa
 }
 .discipline span{width:2.35em;height:1px;background:currentColor;opacity:.7}
-h1{gap:clamp(16px,2vw,40px);margin-top:clamp(11px,1.4vw,27px)}
-.latin{font:485 min(10vw,18svh,185px)/1.07 var(--sans);letter-spacing:-.078em;word-spacing:-.019em;margin-left:-.054em}
+h1{margin-top:clamp(11px,1.4vw,27px)}
+.latin{font:485 min(8.25vw,15svh,152px)/1.07 var(--sans);letter-spacing:-.067em;word-spacing:-.01em;margin-left:-.054em}
 .latin span{margin-left:.022em}
-.han{font:525 min(2.6vw,4.8svh,47px)/1.2 var(--serif);letter-spacing:.06em}
-.bio{margin-top:clamp(20px,4svh,56px);font-size:clamp(16px,1.155vw,21px);max-width:min(25em,41vw)}
+.bio{margin-top:clamp(19px,3.4svh,48px);font-size:clamp(16px,1.155vw,21px);max-width:min(25em,41vw)}
 .affiliation{font-size:clamp(19px,1.54vw,29px);font-weight:495;line-height:1.45;letter-spacing:.035em}
 .lead{line-height:1.86;margin-top:.66em;letter-spacing:.014em;color:var(--secondary);text-wrap:pretty}
 html[lang=zh-CN] .lead{text-wrap:balance}
@@ -100,8 +99,7 @@ html[lang=en] .lead{line-height:1.66;letter-spacing:0}
 .stage-frame .protein:focus-visible{outline-offset:-6px}
 @media(min-width:801px) and (max-width:1100px){
  .hero{--rail:76px}
- .latin{font-size:min(11.5vw,18svh)}
- .han{font-size:2.8vw}
+ .latin{font-size:min(9.5vw,15svh)}
  .discipline{letter-spacing:.14em;font-size:10.5px}
  .bio,html[lang=en] .bio{max-width:43vw}
  .affiliation{font-size:18px}
@@ -131,10 +129,9 @@ html[lang=en] .lead{line-height:1.66;letter-spacing:0}
  .intro{width:100%}
  .discipline{font-size:clamp(9px,2.17vw,13px);gap:1em;letter-spacing:.145em}
  .discipline span{width:2em}
- .latin{font-size:min(19vw,14svh,140px)}
- .han{font-size:clamp(23px,5.75vw,38px)}
- h1{gap:3.9vw;margin-top:clamp(12px,1.76svh,25px)}
- .bio,html[lang=en] .bio{font-size:clamp(15px,3.9vw,19px);max-width:min(100%,31em);margin-top:clamp(13px,2.6svh,30px)}
+ .latin{font-size:min(16.2vw,12svh,118px)}
+ h1{margin-top:clamp(12px,1.76svh,25px)}
+ .bio,html[lang=en] .bio{font-size:clamp(15px,3.9vw,19px);max-width:min(100%,31em);margin-top:clamp(12px,2.25svh,26px)}
  .affiliation{font-size:clamp(18px,4.7vw,24px)}
  .lead{letter-spacing:.01em;margin-top:.63em;line-height:1.7}
  html[lang=en] .lead{margin-top:.52em;line-height:1.56}
@@ -176,8 +173,7 @@ html[lang=en] .lead{line-height:1.66;letter-spacing:0}
  .lead{margin-top:.4em;line-height:1.56}
  .shortcuts{margin-top:17px;font-size:13px}
  .shortcuts a{min-height:3.15em}
- .latin{font-size:min(18.5vw,11.5svh)}
- .han{font-size:5.7vw}
+ .latin{font-size:min(15.8vw,9.8svh)}
  .affiliation{font-size:17px}
  h1{margin-top:9px}
 }
@@ -187,8 +183,7 @@ html[lang=en] .lead{line-height:1.66;letter-spacing:0}
  .affiliation,html[lang=en] .affiliation{font-size:16px}
  .discipline{font-size:9px;letter-spacing:.15em}
  .shortcuts{font-size:13px;margin-top:13px;gap:22px}
- .latin{font-size:min(11vw,17svh)}
- .han{font-size:min(3.3vw,6svh)}
+ .latin{font-size:min(9.3vw,14.4svh)}
  .stage-frame .stage-actions::before{margin-inline:9px}
  .stage-frame .representations{gap:0}
  .lead,html[lang=en] .lead{font-size:13px}
@@ -197,7 +192,7 @@ html[lang=en] .lead{line-height:1.66;letter-spacing:0}
  :root{--head:51px}
  .hero{--rail:51px}
  .discipline{display:none}
- h1{margin-top:0;gap:15px}
+ h1{margin-top:0}
  .lead,html[lang=en] .lead{margin-top:4px;line-height:1.4}
  .bio,html[lang=en] .bio{margin-top:5px}
  .shortcuts{margin-top:10px}
@@ -209,7 +204,7 @@ html[lang=en] .lead{line-height:1.66;letter-spacing:0}
  :root{--head:45px}
  .hero{--rail:47px;padding-block:var(--head) var(--rail)}
  .bio,html[lang=en] .bio{max-width:max(272px,55vw)}
- .latin{font-size:min(11vw,15svh)}
+ .latin{font-size:min(9.3vw,12.75svh)}
  .shortcuts{margin-top:8px}
 }
 @media(prefers-reduced-motion:reduce){

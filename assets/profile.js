@@ -107,7 +107,7 @@
     // Local files have opaque origins in some browsers. Use the embedded citation offline.
     save.href=location.protocol==='file:'
       ?'data:application/x-bibtex;charset=utf-8,'+encodeURIComponent(pre.textContent+'\n')
-      :'assets/'+save.download;
+      :'assets/'+save.download+'?v=20';
     pre.scrollTop=0; ref.showModal();document.documentElement.classList.add('modal-open');
   }));
   ref.querySelector('[data-close]').addEventListener('click',()=>ref.close());

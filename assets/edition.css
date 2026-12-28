@@ -522,14 +522,12 @@ html:not(.js) .macro:not(.ready) .protein{visibility:hidden}
  .paper,.patent,.timeline article,.topics article,.split,footer{break-inside:avoid}
  #papers[hidden],#patents[hidden]{display:block!important}
  .intro{padding:0 0 16pt;grid-template-columns:44% 54%;gap:2%;align-items:center;display:grid}
- h1{gap:11pt}
  html[lang=zh-CN] .paper{padding:13pt 0}
  html[lang=zh-CN] .patent{padding:9pt 0}
  html[lang=zh-CN] .topics p,html[lang=zh-CN] .timeline p{line-height:1.7}
  html[lang=zh-CN] .timeline article+article{padding-top:13pt}
  html[lang=zh-CN] .timeline article:not(:last-child){padding-bottom:13pt}
- .latin{font-size:44pt;letter-spacing:-.06em;font-weight:500}
- .han{font-size:15pt}
+ .latin{font-size:37pt;letter-spacing:-.06em;font-weight:500}
  .bio,html[lang=en] .bio{margin:0;max-width:none}
  .affiliation,html[lang=en] .affiliation{font-size:11pt}
  .lead,html[lang=en] .lead{font-size:9.4pt;line-height:1.47;margin-top:4pt;text-wrap:pretty}
