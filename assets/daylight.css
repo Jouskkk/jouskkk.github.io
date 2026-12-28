@@ -177,23 +177,30 @@
  background:radial-gradient(ellipse at 32% 24%,#fffef9 1%,#e7f2e9 18%,#b7d6cc 47%,#70a99d 71%,#316d64 92%)
 }
 .finishes{width:min(212px,calc(100vw - 44px));font-variant-numeric:tabular-nums;letter-spacing:0}
-.transmission{margin:6px 10px 0;border-top:1px solid var(--rule);padding-top:6px}
-.transmission div{display:flex;align-items:center;justify-content:space-between;font-size:13px}
+.transmission{margin:6px 10px 0;border-top:1px solid var(--rule);padding-top:6px;user-select:none;-webkit-user-select:none}
+.transmission div{display:flex;align-items:center;gap:10px;font-size:13px}
 .transmission label{cursor:pointer;font-weight:500}
+.transmission output{margin-left:auto;font-size:13px;font-weight:580;color:var(--ice);text-align:right;font-variant-numeric:tabular-nums}
 .finishes button.restore-sheen{
- display:flex;align-items:center;justify-content:flex-end;gap:6px;border-radius:7px;
- margin-right:-6px;min-height:32px;width:auto;padding:0 6px;font-size:12px;color:var(--ice)
+ display:grid;place-items:center;grid-template-columns:1fr;flex:none;border-radius:50%;padding:0;
+ margin-right:-5px;min-height:32px;width:32px;color:var(--ice);background:color-mix(in srgb,currentColor 7%,transparent)
 }
-.restore-sheen span{min-width:3.1em;text-align:right}
-.finishes .restore-sheen svg{visibility:visible;width:13px;height:13px;stroke-linecap:round;stroke-linejoin:round}
-#clarity{appearance:none;-webkit-appearance:none;box-sizing:border-box;cursor:pointer;touch-action:pan-y;
+.finishes button.restore-sheen:is(:focus-visible,:hover){background:color-mix(in srgb,currentColor 15%,transparent)}
+.finishes .restore-sheen svg{visibility:visible;width:15px;height:15px;stroke-linecap:round;stroke-linejoin:round}
+#clarity{appearance:none;-webkit-appearance:none;box-sizing:border-box;cursor:pointer;touch-action:none;
  color:var(--ice);accent-color:var(--ice);--rail-color:color-mix(in srgb,currentColor 24%,transparent);
- background:linear-gradient(90deg,currentColor var(--clear,90%),var(--rail-color) 0) center / 100% 3px no-repeat;
- width:100%;height:34px;margin:0;display:block;border:0;border-radius:4px
+ background:linear-gradient(90deg,currentColor var(--clear,90%),var(--rail-color) 0) center / calc(100% - 16px) 3px no-repeat;
+ width:100%;height:38px;margin:0;display:block;padding:0;border:0;border-radius:4px
 }
 #clarity::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;background:currentColor;width:16px;height:16px;border:2px solid var(--night);box-shadow:0 0 0 1px currentColor;border-radius:50%}
 #clarity::-moz-range-thumb{background:currentColor;width:12px;height:12px;border:2px solid var(--night);box-shadow:0 0 0 1px currentColor;border-radius:50%}
 #clarity:active{cursor:grabbing}
+#clarity:active::-webkit-slider-thumb{box-shadow:0 0 0 1px currentColor,0 0 0 6px color-mix(in srgb,currentColor 12%,transparent)}
+#clarity:active::-moz-range-thumb{box-shadow:0 0 0 1px currentColor,0 0 0 6px color-mix(in srgb,currentColor 12%,transparent)}
+@media(pointer:coarse){
+ #clarity{height:44px}
+ .finishes button.restore-sheen{width:38px;min-height:38px}
+}
 @media(forced-colors:active){#clarity{appearance:auto}}
 @media(max-width:800px){.finishes{right:-60px}}
 @media(max-height:405px){.finishes{max-height:calc(100dvh - var(--head) - 18px);overflow:auto;overscroll-behavior:contain}}

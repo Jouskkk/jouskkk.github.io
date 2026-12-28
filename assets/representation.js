@@ -60,7 +60,7 @@ window.menDView=(()=>{
   window.addEventListener('profile-language',()=>choose(document.documentElement.dataset.finish,false));
   const slider=panel.querySelector('#clarity');
   const restore=panel.querySelector('.restore-sheen');
-  const display=restore.querySelector('span');
+  const display=panel.querySelector('output[for="clarity"]');
   let clarity;
   function updateClarity(paint=true){
     const pct=slider.value+'%';
@@ -83,14 +83,23 @@ window.menDView=(()=>{
     if(z && z!=='70' && /^([0-9]{1,2}|100)%?$/.test(z))slider.value=parseInt(z,10);
   }catch{}
   updateClarity(false);
-  slider.addEventListener('input',()=>updateClarity());
-  slider.addEventListener('change',saveClarity);
+  // A touch cancellation or closing the panel can suppress the final change
+  // event. Commit each new position as it is displayed, including 0%.
+  function commitClarity(){
+    updateClarity();
+    saveClarity();
+  }
+  slider.addEventListener('input',commitClarity);
+  slider.addEventListener('change',()=>{
+    if(clarity!==slider.valueAsNumber/100)commitClarity();
+  });
   restore.addEventListener('click',()=>{
-    slider.value=slider.defaultValue;updateClarity();saveClarity();
+    slider.value=slider.defaultValue;commitClarity();
   });
   function show(open){
     panel.hidden=!open;
     toggle.setAttribute('aria-expanded',String(open));
+    window.dispatchEvent(new Event('mend-panel'));
   }
   toggle.addEventListener('click',()=>show(panel.hidden));
   for(const button of options)button.addEventListener('click',()=>{
@@ -99,9 +108,42 @@ window.menDView=(()=>{
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&!panel.hidden){show(false);toggle.focus({preventScroll:true})}
   });
-  document.addEventListener('click',event=>{if(!panel.hidden&&!control.contains(event.target))show(false)});
+  // In WebKit a native range drag can finish with a click on the body.
+  // Dismiss on an outside press, not on where that drag is released.
+  function dismiss(event){if(!panel.hidden&&!control.contains(event.target))show(false)}
+  document.addEventListener('pointerdown',dismiss,{passive:true});
+  document.addEventListener('click',event=>{if(!event.detail)dismiss(event)});
   control.addEventListener('focusout',e=>{if(e.relatedTarget&&!control.contains(e.relatedTarget))show(false)});
   window.addEventListener('scroll',()=>{if(!panel.hidden)show(false)},{passive:true});
+  // Two damped stages give the light a soft start, independent of camera lag.
+  // Use their exact step response so 30, 60 and 120 Hz feel alike.
+  function createLamp(){
+    const at=[0,0],lead=[0,0],goal=[0,0];
+    let moving=false;
+    return {
+      at,get moving(){return moving},
+      aim(x,y){
+        goal[0]=Math.max(-1,Math.min(x,1));
+        goal[1]=Math.max(-1,Math.min(y,1));
+        moving=moving||goal[0]!==at[0]||goal[1]!==at[1];
+      },
+      hold(x=at[0],y=at[1]){
+        at[0]=lead[0]=goal[0]=x;at[1]=lead[1]=goal[1]=y;moving=false;
+      },
+      step(ms){
+        if(!moving)return;
+        const t=ms/155,k=Math.exp(-t);
+        moving=false;
+        for(let i=0;i<2;i++){
+          const d=lead[i]-goal[i];
+          at[i]=goal[i]+(at[i]-goal[i]+d*t)*k;
+          lead[i]=goal[i]+d*k;
+          if(Math.abs(at[i]-goal[i])+Math.abs(d)<.0008)lead[i]=at[i]=goal[i];
+          else moving=true;
+        }
+      }
+    };
+  }
   const color=`
   uniform vec3 tones[6];
   uniform float daylight;
@@ -112,10 +154,19 @@ window.menDView=(()=>{
   }`;
   const studio=`
   const float modelScale=.083;
-  const vec3 keyLight=vec3(-4.82,5.41,3.);
-  const vec3 topLight=vec3(3.09,3.59,-3.82);
+  uniform vec2 lens;
+  // Slide the key across the front, with less travel in the upper diffuser.
+  // The lower rim stays put so the silhouette always has a stable edge.
+  vec3 keyLight(){
+    return vec3(-4.82,5.41,3.)+vec3(3.48*lens.x,2.44*lens.y,1.23*lens.x-.87*lens.y);
+  }
+  vec3 topLight(){
+    return vec3(3.09,3.59,-3.82)+vec3(2.12*lens.x,1.41*lens.y,.86*lens.x+.76*lens.y);
+  }
   const vec3 lowLight=vec3(-3.17,-2.72,-3.1);
-  const vec3 sideLight=vec3(5.7,-1.6,1.33);`;
+  vec3 sideLight(){
+    return vec3(5.7,-1.6,1.33)+vec3(.36*lens.x,1.88*lens.y,-2.05*lens.x+.37*lens.y);
+  }`;
   // Light is evaluated in view space, while the cloudy inclusions are
   // attached to the mesh, so only the reflections move under the lamp.
   const mineral=`
@@ -124,7 +175,7 @@ window.menDView=(()=>{
     float d=max(0.,dot(r,normalize(center)));
     return pow(d,power);
   }
-  // The light sources remain fixed in camera space as the normals rotate.
+  // Both the moving lights and the rotating normals are in camera space.
   // Project the reflected ray onto their plane in light-local coordinates.
   // Keeping the cosine in both distances avoids a division near the horizon.
   vec2 studioLight(vec3 r,vec3 p,vec3 center,vec3 along,vec2 size,float blur){
@@ -154,10 +205,10 @@ window.menDView=(()=>{
     // A pearl-white key, two cool rims and a long side card. Wide lobes model the
     // underlying stone and narrow reflections move on the polished surface.
     float blur=mix(.172,.041,clarity);
-    vec2 a=studioLight(r,offset,keyLight,vec3(.44,.86,.1),vec2(.429,3.22),blur);
-    vec2 b=studioLight(r,offset,topLight,vec3(-.62,.85,-.28),vec2(.285,3.32),blur);
+    vec2 a=studioLight(r,offset,keyLight(),vec3(.44,.86,.1),vec2(.429,3.22),blur);
+    vec2 b=studioLight(r,offset,topLight(),vec3(-.62,.85,-.28),vec2(.285,3.32),blur);
     vec2 c=studioLight(r,offset,lowLight,vec3(-.85,.55,.32),vec2(.27,2.12),blur*1.14);
-    vec2 d=studioLight(r,offset,sideLight,vec3(.34,.79,.71),vec2(.189,3.49),blur);
+    vec2 d=studioLight(r,offset,sideLight(),vec3(.34,.79,.71),vec2(.189,3.49),blur);
     soft=vec4(a.x,b.x,c.x,d.x);
     sheen=vec4(a.y,b.y,c.y,d.y);
   }
@@ -243,8 +294,8 @@ window.menDView=(()=>{
     float depth=smoothstep(-27.,28.,pos.z);
     vec3 r=reflect(-v,n);
     vec3 offset=pos*modelScale;
-    vec3 key=normalize(keyLight-offset);
-    vec3 upper=normalize(topLight-offset);
+    vec3 key=normalize(keyLight()-offset);
+    vec3 upper=normalize(topLight()-offset);
     vec3 fill=normalize(vec3(2.03,-1.9,4.30)-offset);
     // Broad ivory faces, with celadon along curved grazing angles.
     vec3 wax=vec3(.2587,.5422,.4605)+vec3(.2165,.1032,.1498)*f
@@ -339,8 +390,8 @@ window.menDView=(()=>{
       vec3 eye=normalize(vec3(-position.xy,225.-position.z));
       float face=clamp(dot(n,eye),0.,1.);
       vec3 r=reflect(-eye,n),p=modelScale*position;
-      vec3 key=normalize(keyLight-p);
-      vec3 top=normalize(topLight-p);
+      vec3 key=normalize(keyLight()-p);
+      vec3 top=normalize(topLight()-p);
       float shine=.42*pow(max(dot(r,key),0.),23.)+.26*pow(max(dot(r,top),0.),15.);
       vec3 milk=mix(vec3(.16,.46,.405),vec3(.92,.975,.915),.15+.39*wrap+.11*range+.34*face);
       body=mix(milk*(.59+.41*occlusion),vec3(.98,1.,.965),shine*(.27+.73*occlusion));
@@ -474,6 +525,12 @@ window.menDView=(()=>{
       vec4 n=textureOffset(frame,uv,ivec2(0,1)),s=textureOffset(frame,uv,ivec2(0,-1));
       vec4 e=textureOffset(frame,uv,ivec2(1,0)),w=textureOffset(frame,uv,ivec2(-1,0));
       float N=brightness(n),S=brightness(s),E=brightness(e),W=brightness(w),C=brightness(c);
+      // A travelling glint must never enlarge the silhouette. Along the
+      // outside contour, infer the filter direction from coverage alone.
+      bool edge=min(c.a,min(min(n.a,s.a),min(e.a,w.a)))<1.;
+      if(edge){
+        N=.29*n.a;S=.29*s.a;E=.29*e.a;W=.29*w.a;C=.29*c.a;
+      }
       float hi=max(C,max(max(N,S),max(E,W))),lo=min(C,min(min(N,S),min(E,W)));
       float contrast=hi-lo;
       if(contrast<.032){frag=c;return;}
@@ -481,7 +538,10 @@ window.menDView=(()=>{
       vec2 axis=vec2(N-S,W-E);
       vec2 t=axis*inversesqrt(dot(axis,axis)+.00002)*stepSize*.87;
       vec4 parallel=(texture(frame,uv+t)+texture(frame,uv-t))*.5;
-      float pin=abs(C-brightness(mean));
+      // An oblique sample inside a covered pixel can still touch a clear
+      // diagonal neighbour. Keep the premultiplied colour and alpha paired.
+      if(!edge)parallel=vec4(parallel.rgb/max(parallel.a,.001),1.);
+      float pin=abs(C-.25*(N+E+W+S));
       float isolated=smoothstep(.09,.46,pin);
       vec4 clean=mix(parallel,mean,.24+.58*isolated);
       frag=mix(c,clean,(.47+.21*isolated)*smoothstep(.035,.245,contrast));
@@ -576,8 +636,8 @@ window.menDView=(()=>{
     float w=${detail?'1.':'1.-v.z/225.'};
     gl_PointSize=max(1.,2.*pixelScale*radius/w);
     vec3 eye=${detail?'vec3(0.,0.,1.)':'normalize(vec3(-v.xy,225.-v.z))'};
-    keyHalf=normalize(eye+normalize(keyLight-modelScale*v));
-    sideHalf=normalize(eye+normalize(sideLight-modelScale*v));
+    keyHalf=normalize(eye+normalize(keyLight()-modelScale*v));
+    sideHalf=normalize(eye+normalize(sideLight()-modelScale*v));
     // Small projected atoms need wider, less intense glints.
     focus=smoothstep(3.,35.,gl_PointSize);
     gl_Position=vec4(${detail?'v.xy*scale':'v.xy*fit-centre*w'},-v.z/80.,w);
@@ -594,7 +654,7 @@ window.menDView=(()=>{
   flat in vec3 keyHalf;
   flat in vec3 sideHalf;
   flat in float focus;
-  ${detail?'const vec2 lens=vec2(0.);':'uniform vec2 lens;'}
+  uniform vec2 lens;
   ${color}
   out vec4 frag;
   void main(){
@@ -951,7 +1011,6 @@ window.menDView=(()=>{
   in vec3 fieldState;
   uniform float parallel;
   ${transport}
-  ${detail?'const vec2 lens=vec2(0.);':'uniform vec2 lens;'}
   ${color}
   ${mineral}
   out vec4 frag;
@@ -1007,5 +1066,5 @@ window.menDView=(()=>{
     return true;
   }
   return {sway:[0,0],get dock(){return [3.22+this.sway[1],.07+this.sway[0],.86]},attachField,sparkVertex,sparkFragment,maxWaves,crestVertex,crestFragment,atomData,field,ribbon,turns,atomVertex,atomFragment,surfaceVertex,surfaceFragment,
-    color,mineral,refraction,optics,smoothEdges,get clarity(){return clarity},get porcelain(){return (document.documentElement.dataset.finish||'jade')==='jade'?1:0},get day(){return document.documentElement.dataset.theme==='light'?1:0},get tones(){return tones},control,progress:0};
+    color,mineral,refraction,optics,smoothEdges,createLamp,get choosing(){return !panel.hidden},get clarity(){return clarity},get porcelain(){return (document.documentElement.dataset.finish||'jade')==='jade'?1:0},get day(){return document.documentElement.dataset.theme==='light'?1:0},get tones(){return tones},control,progress:0};
 })();

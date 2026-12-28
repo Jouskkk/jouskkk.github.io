@@ -37,16 +37,16 @@
 <link rel="stylesheet" href="assets/edition.css?v=20">
 <link rel="stylesheet" href="assets/hero.css?v=20" media="screen">
 <link rel="stylesheet" href="assets/reading.css?v=19" media="screen">
-<link rel="stylesheet" href="assets/daylight.css?v=22" media="screen">
+<link rel="stylesheet" href="assets/daylight.css?v=23" media="screen">
 <style>html[lang=zh-CN] .translated{display:none}</style>
 <style media="print">.charge-frame,.cloud-control,.wave-cue,.wave-aim{display:none!important}</style>
 <script data-alt="[[0,&quot;{\&quot;@context\&quot;: \&quot;https://schema.org\&quot;, \&quot;@type\&quot;: \&quot;ProfilePage\&quot;, \&quot;url\&quot;: \&quot;https://jouskkk.github.io/\&quot;, \&quot;inLanguage\&quot;: \&quot;zh-CN\&quot;, \&quot;mainEntity\&quot;: {\&quot;@type\&quot;: \&quot;Person\&quot;, \&quot;name\&quot;: \&quot;Siqi Liu\&quot;, \&quot;givenName\&quot;: \&quot;Siqi\&quot;, \&quot;familyName\&quot;: \&quot;Liu\&quot;, \&quot;jobTitle\&quot;: \&quot;PhD student\&quot;, \&quot;url\&quot;: \&quot;https://jouskkk.github.io/\&quot;, \&quot;sameAs\&quot;: [\&quot;https://github.com/Jouskkk\&quot;], \&quot;affiliation\&quot;: {\&quot;@type\&quot;: \&quot;CollegeOrUniversity\&quot;, \&quot;name\&quot;: \&quot;Shanghai Jiao Tong University\&quot;}, \&quot;alumniOf\&quot;: [{\&quot;@type\&quot;: \&quot;CollegeOrUniversity\&quot;, \&quot;name\&quot;: \&quot;Jiangnan University\&quot;}, {\&quot;@type\&quot;: \&quot;CollegeOrUniversity\&quot;, \&quot;name\&quot;: \&quot;Qilu University of Technology\&quot;}], \&quot;knowsAbout\&quot;: [\&quot;Enzyme engineering\&quot;, \&quot;Computational structural biology\&quot;, \&quot;Synthetic biology\&quot;]}}&quot;]]" type="application/ld+json">{"@context": "https://schema.org", "@type": "ProfilePage", "url": "https://jouskkk.github.io/en.html", "inLanguage": "en", "mainEntity": {"@type": "Person", "name": "Siqi Liu", "givenName": "Siqi", "familyName": "Liu", "jobTitle": "PhD student", "url": "https://jouskkk.github.io/", "sameAs": ["https://github.com/Jouskkk"], "affiliation": {"@type": "CollegeOrUniversity", "name": "Shanghai Jiao Tong University"}, "alumniOf": [{"@type": "CollegeOrUniversity", "name": "Jiangnan University"}, {"@type": "CollegeOrUniversity", "name": "Qilu University of Technology"}], "knowsAbout": ["Enzyme engineering", "Computational structural biology", "Synthetic biology"]}}</script>
 <script defer src="assets/profile.js?v=21" onerror="document.documentElement.classList.remove('js')"></script>
 <script defer src="assets/geometry.js?v=21"></script>
 <script defer src="assets/atoms.js"></script>
-<script defer src="assets/representation.js?v=22"></script>
-<script defer src="assets/cover.js?v=22"></script>
-<script defer src="assets/structure.js?v=21"></script>
+<script defer src="assets/representation.js?v=23"></script>
+<script defer src="assets/cover.js?v=23"></script>
+<script defer src="assets/structure.js?v=23"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0"><defs>
@@ -92,7 +92,9 @@
      <button data-alt="[[0,&quot;暮紫&quot;]]" type="button" data-finish="dusk" aria-pressed="false"><i aria-hidden="true"></i>Dusk<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 8 3.2 3.3L13 4.6"/></svg></button>
      <button data-alt="[[0,&quot;琥珀&quot;]]" type="button" data-finish="bronze" aria-pressed="false"><i aria-hidden="true"></i>Amber<svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 8 3.2 3.3L13 4.6"/></svg></button>
      <div class="transmission">
-      <div><label data-alt="[[0,&quot;通透度&quot;]]" for="clarity">Translucency</label><button data-alt="[[&quot;aria-label&quot;,&quot;恢复默认通透度&quot;],[&quot;title&quot;,&quot;恢复默认通透度&quot;]]" class="restore-sheen" type="button" aria-label="Reset translucency" title="Reset translucency"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 8a7 7 0 1 1 .6 6M3 2v6h6"/></svg><span>90%</span></button></div>
+      <div><label data-alt="[[0,&quot;通透度&quot;]]" for="clarity">Translucency</label><output for="clarity" aria-live="off">90%</output>
+       <button data-alt="[[&quot;aria-label&quot;,&quot;通透度恢复到 90%&quot;],[&quot;title&quot;,&quot;通透度恢复到 90%&quot;]]" class="restore-sheen" type="button" aria-label="Reset translucency to 90%" title="Reset translucency to 90%"><svg aria-hidden="true" viewBox="0 0 20 20"><path d="M3 8a7 7 0 1 1 .6 6M3 2v6h6"/></svg></button>
+      </div>
       <input type="range" min="0" max="100" step="1" value="90" id="clarity">
      </div>
     </div>
@@ -126,7 +128,7 @@
      <source media="(max-width:479px), (orientation:portrait)" srcset="assets/jade-narrow.webp?v=22">
      <img data-alt="[[&quot;alt&quot;,&quot;枯草芽孢杆菌 MenD 蛋白 A 链，PDB 2X7J&quot;]]" src="assets/jade-wide.webp?v=22" fetchpriority="high" alt="Ribbon model of Bacillus subtilis MenD, chain A, PDB 2X7J" width="2880" height="1800">
     </picture>
-    <canvas data-alt="[[&quot;aria-label&quot;,&quot;MenD 三维模型。下滑从丝带、原子、分子表面过渡到静电势表面，最后散成粒子。上滑还原。移动鼠标查看，拖动或用方向键旋转，空格暂停，Home 复位，回车放大。&quot;]]" class="protein" role="img" tabindex="-1" aria-label="3D view of MenD. Scroll through ribbon, atoms, molecular surface, electrostatic potential and particles. Scroll up to reverse. Move the pointer to turn, drag or use arrow keys to rotate, Space to pause, Home to reset, Enter to enlarge."></canvas>
+    <canvas data-alt="[[&quot;aria-label&quot;,&quot;MenD 三维模型。下滑从丝带、原子、分子表面过渡到静电势表面，最后散成粒子。上滑还原。移动鼠标改变光照，拖动或用方向键旋转，空格暂停，Home 复位，回车放大。&quot;]]" class="protein" role="img" tabindex="-1" aria-label="3D view of MenD. Scroll through ribbon, atoms, molecular surface, electrostatic potential and particles. Scroll up to reverse. Move the pointer to shift the light. Drag or use arrow keys to rotate, Space to pause, Home to reset, Enter to enlarge."></canvas>
     </div>
     <div class="specimen"><span>MenD</span><i lang="la">Bacillus subtilis</i></div>
     <div class="deck">
@@ -139,7 +141,7 @@
      <span class="view-track third" aria-hidden="true"></span>
      <button data-alt="[[&quot;aria-label&quot;,&quot;静电势表面&quot;],[&quot;title&quot;,&quot;静电势表面&quot;],[0,&quot;电势&quot;]]" data-look="potential" type="button" aria-pressed="false" aria-label="Electrostatic potential" title="Electrostatic potential" disabled>ESP</button>
     </div>
-    <div class="gesture" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-orbit"/></svg><span data-alt="[[0,&quot;跟随鼠标 · 拖动旋转&quot;]]" class="fine">Move to explore · Drag to rotate</span><span data-alt="[[0,&quot;拖动旋转&quot;]]" class="coarse">Drag to rotate</span></div>
+    <div class="gesture" aria-hidden="true"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-orbit"/></svg><span data-alt="[[0,&quot;光随鼠标移动 · 拖动旋转&quot;]]" class="fine">Hover to shift the light · Drag to rotate</span><span data-alt="[[0,&quot;拖动旋转&quot;]]" class="coarse">Drag to rotate</span></div>
     <div data-alt="[[&quot;aria-label&quot;,&quot;按元素着色&quot;]]" class="elements" lang="en" aria-label="Colors by element" role="group">
      <span data-alt="[[&quot;title&quot;,&quot;碳&quot;]]" title="Carbon">C</span>
      <span data-alt="[[&quot;title&quot;,&quot;氮&quot;]]" title="Nitrogen">N</span>

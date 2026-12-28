@@ -51,7 +51,6 @@
   // Both paths share the same material. With software rasterization, interpolate
   // vertex lighting only in motion, then resolve the final image at full quality.
   const lightModel=fast=>`
-uniform vec2 lens;
 ${fast?'#define VERTEX_LIGHT':''}
 ${view.mineral}
 ${fast?'':view.refraction(true)}
@@ -166,6 +165,7 @@ void main(){
 
   let gl, ribbon, quick, dots, hull, dust, aura, surface, sparks;
   let economy=false,light=false,slowFrames=0;
+  let limited=false,scaled=false,fastFrames=0;
   function program(vs,fs,shared,feedback){
     const p=gl.createProgram();
     for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
@@ -252,7 +252,7 @@ void main(){
     try{ribbon.resolve=view.smoothEdges(gl,program)}
     catch(error){console.warn('MenD · hardware antialiasing only',error)}
     quick=null;
-    slowFrames=0;
+    limited=scaled=false;slowFrames=fastFrames=0;
     if(economy)quick=program(vertex(true),fragment(true),ribbon.vao);
     hull=window.menDBounds;
     if(!hull || hull.length<3)throw Error('Missing frame');
@@ -449,7 +449,9 @@ void main(){
       }
       mat=rotate(mat,.52*t,-.28*t,-.33*t);
     }
-    const w=canvas.width,h=canvas.height;
+    // Keep the projection in the CSS aspect ratio. Rounding an adaptive
+    // buffer by one pixel must not shift the model under a moving light.
+    const w=canvas.width,h=cssH*w/cssW;
     const a=hull;
     let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
     for(let i=0;i<a.length;i+=3){
@@ -516,6 +518,8 @@ void main(){
       }
     }
     const amount=Math.min(view.progress,surface?(sparks?4:3):1);
+    // Fade the studio movement before the quantitative red/blue field.
+    const travel=1-smooth(2,2.93,amount);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const centreX=(parallel?0:s*(x0+x1)/w)-dx;
     const centreY=(parallel?0:s*(y0+y1)/h)-dy;
@@ -526,7 +530,7 @@ void main(){
       gl.uniform2f(u.fit,2*s/w,2*s/h);
       gl.uniform2f(u.centre,centreX,centreY);
       if(u.parallel)gl.uniform1f(u.parallel,parallel?1:0);
-      gl.uniform2f(u.lens,parallel?0:clamp(lampX,-1,1),parallel?0:clamp(-lampY,-1,1));
+      if(u.lens)gl.uniform2f(u.lens,travel*lamp.at[0],travel*lamp.at[1]);
       if(layer===sparks)gl.uniform2f(u.sway,view.sway[0],view.sway[1]);
       if(u.reveal)gl.uniform1f(u.reveal,amount);
       if(u.charged)gl.uniform1f(u.charged,surface?.charged?1:0);
@@ -547,7 +551,7 @@ void main(){
       gl.useProgram(dust.p);gl.bindVertexArray(dust.vao);
       gl.uniform3fv(dust.u.tones,view.tones);
       gl.uniform1f(dust.u.reveal,amount);
-      gl.uniform2f(dust.u.lens,lampX+.64*camera.angle,-lampY-.87*camera.roll);
+      gl.uniform2f(dust.u.lens,.46*lamp.at[0]+.64*camera.angle,.38*lamp.at[1]-.87*camera.roll);
       gl.uniform1f(dust.u.pixelScale,w/cssW*clamp(cssW/1140,.86,1.6));
       gl.drawArrays(gl.POINTS,0,Math.round(clamp(cssW*cssH/2400,125,860)));
       if(amount<3.98){bind(aura);gl.drawArrays(gl.POINTS,0,aura.count)}
@@ -692,7 +696,8 @@ void main(){
 
   let available=false,starting=false,job=0,stamp=0,cssH=1,cssW=1;
   let exhibit=0,desiredExhibit=0,framing=0;
-  let headroom=.45,lampX=0,lampY=0;
+  let headroom=.45;
+  const lamp=view.createLamp();
   let driftX=0,driftY=0;
   let stopped=reduceMotion,drag=null,moved=false,tracked=false,changed=false;
   let zoom=1,zoomGoal=1,sweep=0,look=0,elapsed=0,originX=0,originY=0;
@@ -761,17 +766,36 @@ void main(){
       stage.style.setProperty('--copy-top',intro.offsetTop+'px');
     }
     if(!available)return;
-    resolution((!stopped && !tracked && camera.page===0) || movingPage || Boolean(drag || pinchStart));
+    resolution((!stopped && !tracked && !view.choosing && camera.page===0) || movingPage || Boolean(drag || pinchStart));
     draw();
   }
   function resolution(moving){
     light=moving&&economy;
+    scaled=moving&&limited&&!economy;
     const w=cssW,h=cssH;
-    const budget=light?1500000:(economy?3350000:6050000);
+    const budget=light?1500000:economy?3350000:scaled?Math.max(1650000,Math.min(2650000,w*h*1.32)):6050000;
     const dpr=Math.min(Math.max(devicePixelRatio || 1,cssW<860?2.65:2),3,4096/w,3096/h,Math.sqrt(budget/(w*h)));
     const nx=Math.round(w*dpr),ny=Math.round(h*dpr);
     if(canvas.width!==nx || canvas.height!==ny){canvas.width=nx;canvas.height=ny}
     gl.viewport(0,0,nx,ny);
+  }
+  // If a busy GPU misses several consecutive refreshes, keep the same
+  // refraction and edge passes. Reduce the moving buffer first, then restore
+  // native detail at rest. A single delayed frame never changes quality.
+  function motionQuality(moving,ms){
+    if(!economy&&moving&&!view.choosing&&view.progress<3&&ms>0&&ms<400){
+      slowFrames=ms>(scaled?68:28)?slowFrames+1:Math.max(0,slowFrames-1);
+      fastFrames=scaled&&ms<21?fastFrames+1:0;
+      if(!limited&&slowFrames>=8){
+        limited=true;slowFrames=0;
+      }else if(scaled&&fastFrames>180){
+        limited=false;fastFrames=0;
+      }else if(scaled&&slowFrames>=8&&quick!==false){
+        try{quick=program(vertex(true),fragment(true),ribbon.vao);economy=true}
+        catch{quick=false}
+      }
+    }else if(!moving)slowFrames=fastFrames=0;
+    if(light!==(moving&&economy)||scaled!==(moving&&limited&&!economy))resolution(moving);
   }
   function draw(seconds=0){
     const lean=!camera.ortho&&route.narrow&&!full.open?smooth(2.,3.,view.progress):0;
@@ -793,18 +817,9 @@ void main(){
   function tick(now){
     job=0;
     if(!canRun()){stamp=0;cloud.live=false;return}
-    // Some software drivers accept the high-performance context. Measure
-    // successive active frames, ignoring time spent in a background tab.
     const elapsedMs=stamp?now-stamp:0;
-    if(!economy && quick!==false && elapsedMs>0){
-      slowFrames=elapsedMs>62 && elapsedMs<1700 ? slowFrames+1 : 0;
-      if(slowFrames>=4){
-        try{quick=program(vertex(true),fragment(true),ribbon.vao);economy=true}
-        catch{quick=false}
-      }
-    }
     const dt=stamp?Math.min(economy?115:55,elapsedMs):16;
-    const idleMove=!tracked&&!drag&&!stopped&&(full.open||camera.page===0);
+    const idleMove=!tracked&&!drag&&!stopped&&!view.choosing&&(full.open||camera.page===0);
     const orbiting=!!sparks&&!stopped&&!cloud.paused&&!full.open&&view.progress>3.9;
     if(orbiting && cloud.live && !cloud.tip && !cloud.tail && !waves.length && view.progress===4 &&
        !movingPage && dt<(economy?40:30)) {schedule();return}
@@ -819,9 +834,7 @@ void main(){
     const k=1-Math.exp(-dt/94);
     function settle(from,to){return Math.abs(from-to)<.00033?to:from+(to-from)*k}
     offsetX=settle(offsetX,goalX);offsetY=settle(offsetY,goalY);
-    if(!stopped && !drag){
-      lampX=settle(lampX,goalX);lampY=settle(lampY,goalY);
-    }
+    lamp.step(dt);
     zoom=reduceMotion?zoomGoal:settle(zoom,zoomGoal);
     if(sweep!==look){
       sweep=reduceMotion?look:sweep+clamp(look-sweep,-dt/560,dt/560);
@@ -840,7 +853,8 @@ void main(){
     if(framing!==target){
       framing=reduceMotion||stopped||camera.page>0 ? target : clamp(framing+(target?dt/480:-dt/540),0,1);
     }
-    const active=framing!==target||exhibit!==desiredExhibit||(!stopped&&!full.open&&(view.sway[0]!==driftX||view.sway[1]!==driftY)) || idleMove || (!stopped&&!drag&&(lampX!==goalX||lampY!==goalY)) || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep;
+    const active=framing!==target||exhibit!==desiredExhibit||(!stopped&&!full.open&&(view.sway[0]!==driftX||view.sway[1]!==driftY)) ||
+      idleMove || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep;
     const seconds=dt*.001;
     if(orbiting && cloud.live){
       const gain=smooth(0,1,(view.progress-3.9)*10);
@@ -849,10 +863,10 @@ void main(){
     cloud.live=orbiting;
     const wake=!stopped&&!cloud.paused&&!full.open&&!!sparks&&
       view.progress>3.58&&(!!cloud.tip||waves.length>0||cloud.tail>0);
-    const moving=active || orbiting || wake || movingPage || Boolean(drag || pinchStart);
-    if(economy && light!==moving)resolution(moving);
+    const moving=active || orbiting || wake || lamp.moving || movingPage || Boolean(drag || pinchStart);
+    motionQuality(moving,elapsedMs);
     draw(wake?seconds:0);
-    if(active || orbiting || wake)schedule();
+    if(active || orbiting || wake || lamp.moving)schedule();
     else stamp=0;
   }
   function label(el,value){el.title=value;el.setAttribute('aria-label',value)}
@@ -869,7 +883,7 @@ void main(){
   }
   function toggle(){
     releaseDrag();
-    if(!stopped)freeze();
+    if(!stopped){freeze();lamp.hold()}
     forgetBrush();cloud.live=false;
     stopped=!stopped;
     if(!stopped)pagePhase=-1;
@@ -882,7 +896,8 @@ void main(){
     releaseDrag();
     changed=false;tracked=false;drag=null;
     if(stopped)camera.angle=camera.roll=camera.tilt=camera.mix=0;
-    basis=initial();offsetX=offsetY=goalX=goalY=elapsed=originX=originY=lampX=lampY=0;
+    basis=initial();offsetX=offsetY=goalX=goalY=elapsed=originX=originY=0;
+    lamp.hold(0,0);
     driftX=driftY=view.sway[0]=view.sway[1]=0;
     zoomGoal=1;sync();
   }
@@ -944,7 +959,11 @@ void main(){
   function release(){
     press=resting=null;liftBrush();
     lastX=lastY=undefined;
-    if(!tracked)return;
+    if(!stopped&&!view.choosing&&!drag){
+      lamp.aim(0,0);
+      if(lamp.moving)schedule();
+    }
+    if(!tracked||full.open)return;
     tracked=false;elapsed=0;originX=originY=0;schedule();
   }
   let lastX,lastY;
@@ -1006,9 +1025,20 @@ void main(){
     // Only a change in screen position should change the viewing angle.
     if(lastX===e.clientX && lastY===e.clientY)return;
     lastX=e.clientX;lastY=e.clientY;
-    if(!available || stopped || drag || e.buttons || !canRun())return;
-    if(!(e.target instanceof Element) || e.target.closest('button:not(.charge-key),.stage-actions,.representations'))return;
-    if(!full.open && camera.page>cssH*.22){
+    if(!available || stopped || view.choosing || drag || e.buttons || !canRun())return;
+    if(!(e.target instanceof Element) || e.target.closest('header,button:not(.charge-key),.stage-actions,.representations'))return;
+    const [u,v]=aim(e);
+    if(view.progress<3){
+      lamp.aim(u,-v);
+      schedule();
+    }
+    // In the enlarged view, inspect the highlights at a fixed angle.
+    // Only an explicit drag or keyboard action should turn the chain.
+    if(full.open){
+      tracked=true;goalX=offsetX;goalY=offsetY;
+      return;
+    }
+    if(camera.page>cssH*.22){
       if(camera.frame===1&&view.progress>=2.55){
         driftX=.34*clamp((e.clientX-route.target.cx)/Math.max(320,.46*cssW),-1,1);
         driftY=.24*clamp(2*e.clientY/cssH-1,-1,1);
@@ -1016,11 +1046,10 @@ void main(){
       }
       return;
     }
-    if(!full.open && !e.target.closest('#home,header')){release();return}
-    const [u,v]=aim(e);
+    if(!e.target.closest('#home')){release();return}
     tracked=true;
-    goalX=(u-originX)*1.12;
-    goalY=(v-originY)*.62;
+    goalX=(u-originX)*.53;
+    goalY=(v-originY)*.31;
     schedule();
   }
   window.addEventListener('pointermove',follow,{passive:true});
@@ -1065,6 +1094,7 @@ void main(){
   }
   canvas.addEventListener('pointerdown',e=>{
     if(!available || e.button!==0 || e.ctrlKey || e.metaKey)return;
+    lamp.hold();
     if(full.open && e.pointerType==='touch'){
       fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
       canvas.setPointerCapture(e.pointerId);
@@ -1119,6 +1149,8 @@ void main(){
   }
   for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,end);
   canvas.addEventListener('click',e=>{
+    // WebKit can retarget a tap on the panel padding to the canvas below.
+    if(view.choosing)return;
     if(!available){document.querySelector('.focus-link').click();return}
     if(moved){moved=false;return}
     if(!full.open && !e.metaKey && !e.ctrlKey)expand();
@@ -1180,6 +1212,15 @@ void main(){
   });
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()});
   canvas.addEventListener('webglcontextrestored',start);
+  window.addEventListener('mend-panel',()=>{
+    // Compare finishes at exactly the same angle, including on touch screens.
+    if(view.choosing){
+      goalX=offsetX;goalY=offsetY;
+      lamp.hold();
+      [driftX,driftY]=view.sway;
+    }
+    schedule();
+  });
   window.addEventListener('mend-color',schedule);
   window.addEventListener('profile-language',()=>{
     for(const el of stage.querySelectorAll('button[aria-label]'))el.title=el.getAttribute('aria-label');

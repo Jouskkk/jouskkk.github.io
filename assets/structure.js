@@ -5,6 +5,7 @@
   const host=document.querySelector('.viewer');
   const canvas=host.querySelector('canvas');
   const view=window.menDView;
+  const lamp=view?.createLamp();
   const swap=host.querySelector('[data-detail-look]');
   const play=host.querySelector('[data-play]');
   const reset=host.querySelector('[data-reset]');
@@ -61,7 +62,7 @@
     if(phase>.034)discard;
     vec3 eye=vec3(0.,0.,1.);
     vec4 glass=inside(N,position,eye,occlusion);
-    vec3 polished=mineralLight(N,materialPoint,position,eye,vec2(0.),occlusion,glass);
+    vec3 polished=mineralLight(N,materialPoint,position,eye,lens,occlusion,glass);
     frag=vec4(trace(polished),1.);
   }`;
   function compile(type,source) {
@@ -87,7 +88,7 @@
     const vao=shared||gl.createVertexArray();
     gl.bindVertexArray(vao);
     const u={};
-    for(const key of ['rotation','scale','turns','reveal','pixelScale','charged','daylight','porcelain','clarity'])u[key]=gl.getUniformLocation(program,key);
+    for(const key of ['rotation','scale','turns','reveal','pixelScale','charged','daylight','porcelain','clarity','lens'])u[key]=gl.getUniformLocation(program,key);
     u.tones=gl.getUniformLocation(program,'tones[0]');
     return {program,vao,u,count};
   }
@@ -135,6 +136,7 @@
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     const scale=zoom/(48*Math.max(1,ratio));
     const amount=Math.min(picked??view.progress,surface?.charged?3:surface?2:1);
+    const travel=Math.max(0,Math.min(1,3-amount));
     if(shown!==amount){
       const active=Math.round(amount);
       const next=(active+1)%(surface?.charged?4:surface?3:2);
@@ -161,6 +163,7 @@
       if(u.daylight)gl.uniform1f(u.daylight,view.day);
       if(u.porcelain)gl.uniform1f(u.porcelain,view.porcelain);
       if(u.clarity)gl.uniform1f(u.clarity,view.clarity);
+      if(u.lens)gl.uniform2f(u.lens,lamp.at[0]*travel,lamp.at[1]*travel);
       if(u.pixelScale)gl.uniform1f(u.pixelScale,canvas.width*scale*.5);
     }
     if(amount<1){
@@ -211,12 +214,17 @@
     if(dialog.open)window.dispatchEvent(new Event('mend-turn'));
     draw();
   }
+  let lampStamp=0;
   function tick(time){
     frame=0;
-    if(!ready||!visible||!playing||document.hidden)return;
+    if(!ready||!visible||document.hidden)return;
+    const lighting=lamp.moving;
+    if(lighting)lamp.step(lampStamp?Math.min(80,time-lampStamp):16);
+    lampStamp=lamp.moving?time:0;
     const dt=Math.min(80,time-last);
-    if(time-last>=32){last=time;turn(.000147*dt,0)}
-    frame=requestAnimationFrame(tick);
+    if(playing&&time-last>=32){last=time;turn(.000147*dt,0)}
+    else if(lighting)draw();
+    if(playing||lamp.moving)frame=requestAnimationFrame(tick);
   }
   function update(){
     if(frame)cancelAnimationFrame(frame);
@@ -224,7 +232,7 @@
     host.classList.toggle('moving',playing);
     const label=playing?(zh?'暂停旋转':'Pause rotation'):(zh?'自动旋转':'Auto-rotate');
     play.setAttribute('aria-label',label);play.title=label;
-    if(playing&&ready&&visible&&!document.hidden)frame=requestAnimationFrame(tick);
+    if(ready&&visible&&!document.hidden&&(playing||lamp.moving))frame=requestAnimationFrame(tick);
   }
   function stop(){if(playing){playing=false;update()}}
   function setZoom(value){
@@ -232,7 +240,7 @@
     zoomIn.disabled=zoom>=2.5;zoomOut.disabled=zoom<=.75;
     host.style.setProperty('--mag',zoom);draw();
   }
-  function home(){stop();orbit=0;manual=true;picked=null;rotation=identity();view.inspectRotation=rotation;setZoom(1)}
+  function home(){lamp?.hold(0,0);stop();orbit=0;manual=true;picked=null;rotation=identity();view.inspectRotation=rotation;setZoom(1)}
   let stillOnly=false,detailRequested=false;
   function detail(){
     if(detailRequested||!stillOnly||!dialog.open)return;
@@ -283,6 +291,7 @@
   }));
   close.addEventListener('click',()=>dialog.close());
   dialog.addEventListener('close',()=>{
+    lamp?.hold(0,0);
     stop();original.appendChild(host);original.style.height='';
     if(opener?.classList.contains('charge-key'))picked=null;
     setZoom(1);document.documentElement.classList.remove('modal-open');
@@ -302,10 +311,23 @@
   reset.addEventListener('click',home);
   canvas.addEventListener('pointerdown',e=>{
     if(!e.isPrimary||e.button!==0)return;
+    lamp?.hold();
     manual=true;stop();drag={x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId);
   });
+  function aimLight(e){
+    if(!ready||!visible||drag||shown>=3||e.buttons||e.pointerType==='touch'||
+       view.choosing||reduced.matches||backdrop.classList.contains('stopped'))return;
+    if(e.type==='pointerleave')lamp.aim(0,0);
+    else{
+      const r=canvas.getBoundingClientRect();
+      lamp.aim(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
+    }
+    if(!frame&&lamp.moving)frame=requestAnimationFrame(tick);
+  }
+  canvas.addEventListener('pointerleave',aimLight);
   canvas.addEventListener('pointermove',e=>{
-    if(!drag||!e.isPrimary||!canvas.hasPointerCapture(e.pointerId))return;
+    if(!drag){aimLight(e);return}
+    if(!e.isPrimary||!canvas.hasPointerCapture(e.pointerId))return;
     const speed=3.8/(Math.min(canvas.clientWidth,canvas.clientHeight)*zoom);
     turn((e.clientX-drag.x)*speed,(e.clientY-drag.y)*speed);
     drag={x:e.clientX,y:e.clientY};
@@ -343,6 +365,7 @@
     if(ready)draw();
   });
   window.addEventListener('mend-color',()=>{if(visible)draw()});
+  window.addEventListener('mend-panel',()=>{if(view.choosing)lamp.hold()});
   document.addEventListener('visibilitychange',update);
-  reduced.addEventListener('change',()=>{if(reduced.matches)stop()});
+  reduced.addEventListener('change',()=>{if(reduced.matches){lamp?.hold();stop()}});
 })();
