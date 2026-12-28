@@ -19,6 +19,7 @@ window.menDView=(()=>{
   // Colors are selected for a display. They do not encode charge or activity.
   // Dark reflected light, body, light, edge, accent, and pearl.
   const finishes={
+    jade:["043731","047a62","39bfa0","bff3d6","bb7c34","f7fffc"],
     tide:['101d4a','20569e','37c1db','60ffdb','ffd299','e0f5ff'],
     dusk:['211b52','5742a3','ab96f8','ffbef4','ffa785','fff1ee'],
     bronze:['351c40','a44948','ef9865','ffde96','97efed','fff3d6']
@@ -29,7 +30,7 @@ window.menDView=(()=>{
   const options=Array.from(panel.querySelectorAll('[data-finish]'));
   let tones;
   function choose(value,save){
-    const id=Object.hasOwn(finishes,value)?value:'tide';
+    const id=Object.hasOwn(finishes,value)?value:(document.documentElement.dataset.theme==='dark'?'tide':'jade');
     const colors=finishes[id];
     tones=new Float32Array(colors.flatMap(color=>color.match(/../g).map(hex=>parseInt(hex,16)/255)));
     const page=document.documentElement;
@@ -39,13 +40,49 @@ window.menDView=(()=>{
     const title=panel.getAttribute('aria-label')+' · '+options.find(b=>b.dataset.finish===id).textContent.trim();
     toggle.title=title;toggle.setAttribute('aria-label',title);
     if(save){
-      try{localStorage.setItem('mend-finish',id)}catch{}
+      try{localStorage.setItem(storageKey(),id)}catch{}
       window.dispatchEvent(new Event('mend-color'));
     }
   }
-  let saved;
-  try{saved=localStorage.getItem('mend-finish')}catch{}
-  choose(saved,false);
+  function storageKey(){
+    return document.documentElement.dataset.theme==='dark'?'mend-finish':'mend-finish-light';
+  }
+  function selectTheme(){
+    let saved;
+    try{saved=localStorage.getItem(storageKey())}catch{}
+    choose(saved,false);
+  }
+  selectTheme();
+  window.addEventListener('mend-theme',()=>{
+    selectTheme();
+    window.dispatchEvent(new Event('mend-color'));
+  });
+  window.addEventListener('profile-language',()=>choose(document.documentElement.dataset.finish,false));
+  const slider=panel.querySelector('#clarity');
+  const restore=panel.querySelector('.restore-sheen');
+  const display=restore.querySelector('span');
+  let clarity;
+  function updateClarity(paint=true){
+    const pct=slider.value+'%';
+    display.textContent=pct;
+    slider.setAttribute('aria-valuetext',pct);
+    slider.style.setProperty('--clear',pct);
+    clarity=slider.valueAsNumber/100;
+    if(paint)window.dispatchEvent(new Event('mend-color'));
+  }
+  function saveClarity(){
+    try{localStorage.setItem('mend-clarity',slider.value)}catch{}
+  }
+  try{
+    const z=localStorage.getItem('mend-clarity');
+    if(z!==null&&/^([0-9]{1,2}|100)$/.test(z))slider.value=z;
+  }catch{}
+  updateClarity(false);
+  slider.addEventListener('input',()=>updateClarity());
+  slider.addEventListener('change',saveClarity);
+  restore.addEventListener('click',()=>{
+    slider.value=slider.defaultValue;updateClarity();saveClarity();
+  });
   function show(open){
     panel.hidden=!open;
     toggle.setAttribute('aria-expanded',String(open));
@@ -62,9 +99,369 @@ window.menDView=(()=>{
   window.addEventListener('scroll',()=>{if(!panel.hidden)show(false)},{passive:true});
   const color=`
   uniform vec3 tones[6];
+  uniform float daylight;
+  uniform float porcelain;
+  uniform float clarity;
   vec3 silk(float t){
     return mix(tones[1],tones[2],smoothstep(.05,.93,t));
   }`;
+  // Light is evaluated in view space, while the cloudy inclusions are
+  // attached to the mesh, so only the reflections move under the lamp.
+  const mineral=`
+  float lobe(vec3 r,vec3 center,float power){
+    float d=max(0.,dot(r,normalize(center)));
+    return pow(d,power);
+  }
+  float boxLight(vec3 r,vec3 axis,vec3 across,vec2 extent){
+    vec3 z=normalize(axis),x=normalize(cross(across,z)),y=cross(z,x);
+    vec2 d=abs(vec2(dot(r,x),dot(r,y)))/extent;
+    vec2 b=smoothstep(vec2(.54),vec2(1.08),d);
+    return max(0.,dot(r,z))*(1.-b.x)*(1.-b.y);
+  }
+  float stone(vec3 p){
+    vec3 i=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    vec4 k=dot(i,vec3(1.,57.,113.))+vec4(0.,1.,57.,58.);
+    vec4 n=mix(fract(sin(k)*527.43),fract(sin(k+113.)*527.43),f.z);
+    return mix(mix(n.x,n.y,f.x),mix(n.z,n.w,f.x),f.y)-.5;
+  }
+  float banding(vec3 p){
+    vec3 f=p*.34+sin(p.yzx*.24+p.zxy*.08)*.83;
+    float fleck=.18*stone(f*3.5)+.079*stone(f*7.9)+.037*stone(f*14.5);
+    return .50+fleck+.23*sin(f.x+.63*f.y+.71*sin(f.z*2.))
+          +.17*sin(f.y*1.87-f.z*1.31+sin(f.x*2.7))
+          +.085*sin(f.x*4.27+f.z*3.11+1.73*sin(f.y*5.));
+  }
+  vec3 coloredJade(vec3 N,vec3 local,vec3 pos,vec3 v,vec2 lamp,float ao,vec4 glass){
+    vec3 n=normalize(N);
+    if(dot(n,v)<0.)n=-n;
+    vec3 r=reflect(-v,n);
+    float facing=clamp(dot(n,v),0.,1.);
+    float edge=1.-facing;
+    float fr=.046+.954*edge*edge*edge*edge*edge;
+    vec3 key=normalize(vec3(-.57+.28*lamp.x,.87+.20*lamp.y,.51));
+    float wrap=clamp(.48+.52*dot(n,key),0.,1.);
+    float through=clamp(.49+.51*dot(-n,key),0.,1.);
+    float depth=smoothstep(-28.,28.,pos.z);
+    float cloud=banding(local);
+
+    float ridge=boxLight(r,vec3(.40,.79,-.69),vec3(.91,-.36,.15),vec2(.044,.69));
+    float glisten=boxLight(r,vec3(-.79,-.44,-.46),vec3(-.29,.97,.25),vec2(.075,.6));
+    float line=boxLight(r,key,vec3(.38,.92,.42),vec2(.109,.49));
+    float strip=boxLight(r,vec3(.81,.6,-.14),vec3(-.22,.93,.46),vec2(.083,.58));
+    float sky=lobe(r,vec3(.04,1.,-.38),6.);
+    float soft=lobe(r,key,7.);
+    float floorLight=lobe(r,vec3(-.33,-.81,.18),4.);
+    float window=lobe(r,vec3(-.9,.37,-.45),23.);
+    float polish=lobe(r,key,96.);
+    float grazing=lobe(r,vec3(.64,-.48,-.72),12.);
+    float openness=smoothstep(.13,.90,ao);
+    float path=glass.w;
+    float backLit=dot(glass.rgb,vec3(.26,.58,.16));
+    float mottled=smoothstep(.08,.93,cloud);
+    float liquid=clamp(.65*mottled+.18*depth+.20*openness+.06*wrap,0.,1.);
+    vec3 matrix=mix(tones[0],tones[1],.43+.56*liquid);
+    matrix=mix(matrix,tones[2],smoothstep(.12,.78,liquid));
+    matrix=mix(matrix,tones[3],smoothstep(.43,1.,liquid)*.76);
+    // Thin sheets transmit more of the structure behind them. Dense
+    // folds hold a deeper color, with a broad band of scattered light.
+    vec3 absorb=vec3(1.76)-1.54*mix(tones[1],tones[2],.58+.32*liquid);
+    vec3 transmit=exp(-absorb*(.054+path*(1.05-.49*cloud)));
+    vec3 subsurface=glass.rgb*transmit;
+    float clear=clamp(.45+.19*openness+.21*cloud-.18*edge,.26,.82);
+    float fill=.54+.33*wrap+.16*through+.10*openness;
+    vec3 body=matrix*fill;
+    body=mix(body,subsurface,clear*(.41+.59*daylight)*(.09+1.26*clarity));
+    vec3 glow=mix(tones[2],tones[3],.11+.76*mottled);
+    float bend=exp(-23.*(facing-.4)*(facing-.4));
+    float softEdge=.068+.12*through+.115*floorLight+.157*bend;
+    body+=glow*softEdge*(.38+.62*backLit);
+    body*=.67+.33*pow(ao,.64);
+    body*=.82+.28*depth;
+    float shadow=1.-smoothstep(.02,.62,depth+.12*openness);
+    vec3 fog=mix(tones[0]*.67,mix(tones[5],tones[3],.25),daylight);
+    body=mix(body,fog,(.073+.255*shadow)*(1.-depth));
+    body+=tones[3]*(.084*through*edge+.12*grazing+.066*floorLight);
+    vec3 white=mix(tones[5],vec3(1.),.78);
+    body=mix(body,glow,.05+.065*through);
+    body+=white*(.09+.096*cloud)*bend*(.27+.73*openness);
+    float roll=.25*soft+.14*sky+.11*floorLight+.12*grazing;
+    float glint=(.26+.66*openness)*roll+.33*fr;
+    body=mix(body,white,clamp(glint,0.,.67));
+    float highlight=1.05*line+.69*strip+.62*polish+.32*window+.79*ridge+.55*glisten;
+    float clearcoat=(.48+.52*openness)*(.50+.59*depth)*(.56+.43*clarity);
+    return mix(body,white,clamp(highlight*clearcoat+.045*soft+.07*fr,0.,1.));
+  }
+  // A view-dependent approximation of the white jade Cycles reference.
+  // Normals and light directions are in camera coordinates. The AO and
+  // material coordinates stay on the molecule when it turns.
+  vec3 whiteJade(vec3 normal,vec3 pos,vec3 v,vec2 lamp,float ao,vec4 glass){
+    vec3 n=normalize(normal);
+    if(dot(n,v)<0.)n=-n;
+    float f=clamp(dot(n,v),0.,1.),edge=1.-f;
+    float cream=smoothstep(.12,.89,f);
+    float depth=smoothstep(-27.,28.,pos.z);
+    vec3 r=reflect(-v,n);
+    vec3 offset=pos*.083-vec3(.94*lamp,0.);
+    vec3 key=normalize(vec3(-4.82,5.41,3.)-offset);
+    vec3 upper=normalize(vec3(3.09,3.59,-3.82)-offset);
+    vec3 lower=normalize(vec3(-3.17,-2.72,-3.1)-offset);
+    vec3 fill=normalize(vec3(2.03,-1.9,4.30)-offset);
+    // Broad ivory faces, with celadon along curved grazing angles.
+    vec3 wax=vec3(.2587,.5422,.4605)+vec3(.2165,.1032,.1498)*f
+        +vec3(.1197,.0509,.0474)*cream;
+    wax+=ao*(vec3(.1565,.1086,.1383)+vec3(.1419,.0747,.09)*edge);
+    wax+=depth*(vec3(.026,-.0176,-.0302)+vec3(.0104,.0106,.0176)*cream);
+    wax+=vec3(.026,.022,.024)*(pos.x/32.)+vec3(.100,.082,.083)*(pos.y/32.);
+    wax+=dot(n,key)*(ao*vec3(.157,.117,.115)-vec3(.019,.021,.017));
+    wax+=dot(n,upper)*(ao*vec3(.092,.081,.081)+vec3(.01,-.004,.002));
+    wax+=vec3(.025,-.028,-.01)*(edge*edge*edge*edge);
+    wax=vec3(.652,.727,.69)+(wax-vec3(.652,.727,.69))*1.19;
+
+    // A refracted, diffused view of the next fold, filtered over the
+    // ray's footprint. A thinner path reveals more of the light behind.
+    float thickness=clamp(glass.w,.26,2.45);
+    float thin=exp(-.69*thickness);
+    float through=.28+.72*thin;
+    float wet=clarity*clarity;
+    vec3 transmitted=glass.rgb*exp(-thickness*vec3(.231,.117,.152));
+    float amount=clarity*(.19+.37*through+.25*wet)*(.56+.44*cream);
+    wax=mix(wax,transmitted,amount);
+    // The white page is added after shading. Light on the back of the
+    // fold is diffuse and green, separate from the warm key and white rim.
+    float back=clamp(.54+.46*dot(-n,key),0.,1.);
+    float rim=exp(-29.*(f-.35)*(f-.35));
+    wax+=vec3(.05,.096,.086)*through*back*clarity;
+    wax+=vec3(.028,.031,.020)*cream;
+    wax-=vec3(.093,.067,.072)*(1.-depth)*(.75+.25*edge);
+    wax-=vec3(.075,.052,.055)*(1.-ao)*(.7+.5*edge);
+    wax+=vec3(.018,.042,.036)*rim*through;
+    wax+=vec3(.105,.132,.126)*clarity*thin*pow(edge,4.);
+    wax+=vec3(.034,.032,.031)*pow(max(.0,dot(n,fill)),3.);
+    // Softbox reflections. The broad highlight moves with the eye and
+    // the hairline highlight widens as the light reaches a fold.
+    float lit=clamp(.26+.79*ao,0.,1.);
+    vec3 reflections=vec3(.24,.21,.23)*lobe(r,upper,19.);
+    reflections+=vec3(.106,.094,.103)*lobe(r,lower,17.);
+    reflections+=lit*vec3(1.,.97,.92)*(.086*lobe(r,key,16.)+.033*lobe(r,key,79.));
+    reflections+=lit*vec3(.053,.068,.067)*lobe(r,fill,34.);
+    float window=pow(max(dot(r,normalize(vec3(.76,-.41,-.53))),0.),19.);
+    float strip=boxLight(r,upper,vec3(.62,-.85,.28),vec2(.123,.58));
+    float soft=boxLight(r,key,vec3(.44,.86,.1),vec2(.142,.48));
+    reflections+=vec3(.21,.22,.22)*lit*clarity*(.7*strip+.47*soft+.38*window);
+    reflections+=vec3(.036,.044,.039)*rim*(.26+.82*ao);
+    // Gentle highlight shoulder, so the illuminated face keeps its tint.
+    vec3 lucent=wax+reflections*(.71+.48*clarity);
+    float Y=dot(lucent,vec3(.213,.715,.072));
+    lucent=mix(lucent,vec3(Y),(.07+.23*cream)*(.69+.31*depth));
+    lucent+=vec3(.018,-.007,.002)*cream;
+    lucent+=vec3(.055,.063,.062)*(ao-.63);
+    vec3 peak=max(lucent-.818,0.);
+    return max(vec3(0.),lucent-peak+peak/(1.+peak*3.72));
+  }
+  vec3 mineralLight(vec3 N,vec3 local,vec3 pos,vec3 v,vec2 lamp,float ao,vec4 glass){
+    if(porcelain>.5)return whiteJade(N,pos,v,lamp,ao,glass);
+    return coloredJade(N,local,pos,v,lamp,ao,glass);
+  }`;
+  // For the ribbon, resolve the first exit surface and the next ribbon
+  // behind it. The two small buffers are private to each WebGL context.
+  const exitFragment=`#version 300 es
+  precision highp float;
+  in float phase;
+  void main(){if(phase>.034)discard;}`;
+  const belowFragment=`#version 300 es
+  precision highp float;
+  in float phase;
+  centroid in vec3 N;
+  centroid in float occlusion;
+  centroid in vec3 position;
+  uniform highp sampler2D exitMap;
+  ${color}
+  out vec4 frag;
+  void main(){
+    if(phase>.034)discard;
+    float d=texelFetch(exitMap,ivec2(gl_FragCoord.xy),0).r;
+    if(gl_FragCoord.z<=d+.00008)discard;
+    vec3 n=normalize(N);
+    float wrap=.48+.5*dot(n,normalize(vec3(-.44,.83,.51)));
+    float range=smoothstep(-30.,28.,position.z);
+    vec3 body=mix(tones[0],tones[2],.13+.57*wrap+.17*range);
+    body=mix(body,tones[3],wrap*wrap*.45);
+    body*=.53+.47*occlusion;
+    if(porcelain>.5){
+      float face=clamp(dot(n,normalize(vec3(-position.xy,225.-position.z))),0.,1.);
+      vec3 milk=mix(vec3(.17,.44,.4),vec3(.9,.96,.89),.15+.39*wrap+.11*range+.34*face);
+      body=milk*(.58+.42*occlusion);
+    }
+    frag=vec4(body,1.);
+  }`;
+  const refraction=perspective=>`
+  uniform highp sampler2D exitMap;
+  uniform sampler2D beneath;
+  uniform vec4 film;
+  vec4 inside(vec3 N,vec3 position,vec3 eye,float ao){
+    vec3 n=normalize(N);
+    if(dot(n,eye)<0.)n=-n;
+    float face=clamp(dot(n,eye),0.,1.);
+    float estimated=.42/max(.38,face)+.18*(1.-ao);
+    vec3 sky=mix(tones[1]*.45+tones[0],vec3(1.),daylight);
+    if(porcelain>.5)sky=mix(vec3(.32,.48,.45),vec3(.985,1.,.98),daylight);
+    if(film.x==0.)return vec4(sky,estimated);
+    vec2 uv=gl_FragCoord.xy*film.xy;
+    vec2 size=vec2(textureSize(exitMap,0));
+    vec2 grid=uv*size-.5;
+    vec2 f=fract(grid),p=(floor(grid)+.5)/size;
+    // Interpolate the four path lengths after rejecting rays that fall
+    // outside this fold. Interpolating raw depth would invent dark seams.
+    vec4 d=2.*vec4(texture(exitMap,p).r,
+      textureOffset(exitMap,p,ivec2(1,0)).r,
+      textureOffset(exitMap,p,ivec2(0,1)).r,
+      textureOffset(exitMap,p,ivec2(1,1)).r)-1.;
+    vec4 rear=-80.*d${perspective?'/(1.-80.*d/225.)':''};
+    vec4 gap=position.z-rear;
+    vec4 confidence=smoothstep(.025,.21,gap)*(1.-smoothstep(2.4,3.6,gap))*smoothstep(.08,.52,face);
+    vec4 samples=mix(vec4(estimated),gap,.72*confidence);
+    float path=mix(mix(samples.x,samples.y,f.x),mix(samples.z,samples.w,f.x),f.y);
+    vec3 ray=refract(-eye,n,mix(.62,.709,porcelain));
+    vec2 hit=uv+(ray.xy+eye.xy)*film.zw*(.42+min(path,1.8)*.61);
+    // Integrate the background over a cone. Its footprint scales with
+    // thickness and the projected strand width, not the device pixel ratio.
+    float pixels=film.z*float(textureSize(beneath,0).x);
+    float cone=max(1.,pixels*(.115+.245*min(path,1.7))*mix(1.64,.46,clarity));
+    float lod=max(0.,log2(cone)-1.13);
+    vec2 span=.56*cone/vec2(textureSize(beneath,0));
+    vec2 a=span*vec2(.93,.36),b=span*vec2(-.36,.93);
+    vec4 sampleColor=textureLod(beneath,hit,lod)*.25;
+    sampleColor+=.125*(textureLod(beneath,hit+a,lod)+textureLod(beneath,hit-a,lod)+
+                       textureLod(beneath,hit+b,lod)+textureLod(beneath,hit-b,lod));
+    sampleColor+=.0625*(textureLod(beneath,hit+a+b,lod)+textureLod(beneath,hit-a+b,lod)+
+                        textureLod(beneath,hit+a-b,lod)+textureLod(beneath,hit-a-b,lod));
+    vec3 light=sampleColor.rgb+sky*(1.-sampleColor.a);
+    return vec4(light,path);
+  }`;
+  function optics(gl,owner,compile){
+    const source=owner.p||owner.program;
+    const film=gl.getUniformLocation(source,'film');
+    const belowUnit=gl.getUniformLocation(source,'beneath');
+    const exit=compile(exitFragment),below=compile(belowFragment);
+    const fb=gl.FRAMEBUFFER,tex=gl.TEXTURE_2D,rb=gl.RENDERBUFFER;
+    const back=gl.createFramebuffer(),rear=gl.createFramebuffer();
+    const depth=gl.createTexture(),image=gl.createTexture(),z=gl.createRenderbuffer();
+    let w=0,h=0,valid=true;
+    function texture(target,filter){
+      gl.bindTexture(tex,target);
+      gl.texParameteri(tex,gl.TEXTURE_MAG_FILTER,filter);gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,filter);
+      gl.texParameteri(tex,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(tex,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    }
+    function allocate(width,height){
+      if(width===w&&height===h)return;
+      w=width;h=height;
+      gl.bindFramebuffer(fb,back);
+      texture(depth,gl.NEAREST);
+      gl.texImage2D(tex,0,gl.DEPTH_COMPONENT24,w,h,0,gl.DEPTH_COMPONENT,gl.UNSIGNED_INT,null);
+      gl.framebufferTexture2D(fb,gl.DEPTH_ATTACHMENT,tex,depth,0);
+      gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
+      valid=gl.checkFramebufferStatus(fb)===gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(fb,rear);
+      texture(image,gl.LINEAR);
+      gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      gl.texImage2D(tex,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.framebufferTexture2D(fb,gl.COLOR_ATTACHMENT0,tex,image,0);
+      gl.bindRenderbuffer(rb,z);gl.renderbufferStorage(rb,gl.DEPTH_COMPONENT16,w,h);
+      gl.framebufferRenderbuffer(fb,gl.DEPTH_ATTACHMENT,rb,z);
+      valid=valid && gl.checkFramebufferStatus(fb)===gl.FRAMEBUFFER_COMPLETE;
+      gl.bindTexture(tex,null);gl.bindRenderbuffer(rb,null);gl.bindFramebuffer(fb,null);
+    }
+    const draw=()=>gl.drawElements(gl.TRIANGLES,owner.count,gl.UNSIGNED_INT,0);
+    return (bind,scaleX,scaleY)=>{
+      const W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;
+      const ratio=Math.min(.75,Math.sqrt(1820000/(W*H)));
+      gl.activeTexture(gl.TEXTURE0);
+      allocate(Math.max(1,Math.round(W*ratio)),Math.max(1,Math.round(H*ratio)));
+      if(!valid){bind(owner);gl.uniform4f(film,0,0,0,0);draw();return}
+      gl.viewport(0,0,w,h);
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.FRONT);
+      gl.bindFramebuffer(fb,back);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      bind(exit);draw();
+      gl.cullFace(gl.BACK);
+      gl.bindFramebuffer(fb,rear);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.bindTexture(tex,depth);
+      bind(below);draw();
+      gl.bindFramebuffer(fb,null);
+      gl.viewport(0,0,W,H);
+      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(tex,image);
+      gl.generateMipmap(tex);
+      bind(owner);
+      gl.uniform1i(belowUnit,1);
+      gl.uniform4f(film,1/W,1/H,scaleX,scaleY);
+      draw();
+      gl.disable(gl.CULL_FACE);
+      gl.bindTexture(tex,null);
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(tex,null);
+    };
+  }
+  // Antialias the rendered model only. Sample across the contour to
+  // suppress isolated highlights, along it to keep narrow strands intact.
+  const finishVertex=`#version 300 es
+    void main(){
+      vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);
+      gl_Position=vec4(p,0.,1.);
+    }`;
+  const finishFragment=`#version 300 es
+    precision highp float;
+    uniform sampler2D frame;
+    uniform float daylight;
+    out vec4 frag;
+    float brightness(vec4 p){return dot(p.rgb,vec3(.24,.66,.1))+(1.-p.a)*daylight;}
+    void main(){
+      vec2 stepSize=1./vec2(textureSize(frame,0)),uv=gl_FragCoord.xy*stepSize;
+      vec4 c=texture(frame,uv);
+      vec4 n=textureOffset(frame,uv,ivec2(0,1)),s=textureOffset(frame,uv,ivec2(0,-1));
+      vec4 e=textureOffset(frame,uv,ivec2(1,0)),w=textureOffset(frame,uv,ivec2(-1,0));
+      float N=brightness(n),S=brightness(s),E=brightness(e),W=brightness(w),C=brightness(c);
+      float hi=max(C,max(max(N,S),max(E,W))),lo=min(C,min(min(N,S),min(E,W)));
+      float contrast=hi-lo;
+      if(contrast<.032){frag=c;return;}
+      vec4 mean=.25*(n+e+w+s);
+      vec2 axis=vec2(N-S,W-E);
+      vec2 t=axis*inversesqrt(dot(axis,axis)+.00002)*stepSize*.87;
+      vec4 parallel=(texture(frame,uv+t)+texture(frame,uv-t))*.5;
+      float pin=abs(C-brightness(mean));
+      float isolated=smoothstep(.09,.46,pin);
+      vec4 clean=mix(parallel,mean,.24+.58*isolated);
+      frag=mix(c,clean,(.47+.21*isolated)*smoothstep(.035,.245,contrast));
+    }`;
+  function smoothEdges(gl,compile){
+    const pass=compile(finishVertex,finishFragment);
+    const tex=gl.TEXTURE_2D,image=gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(tex,image);
+    gl.texParameteri(tex,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(tex,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(tex,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(tex,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.bindTexture(tex,null);
+    let width=0,height=0;
+    return day=>{
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(tex,image);
+      if(width!==gl.drawingBufferWidth||height!==gl.drawingBufferHeight){
+        width=gl.drawingBufferWidth;height=gl.drawingBufferHeight;
+        gl.texImage2D(tex,0,gl.RGBA8,width,height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      }
+      gl.copyTexSubImage2D(tex,0,0,0,0,0,width,height);
+      gl.disable(gl.DEPTH_TEST);
+      gl.bindVertexArray(pass.vao);
+      gl.useProgram(pass.p||pass.program);
+      gl.uniform1f(pass.u.daylight,day);
+      gl.drawArrays(gl.TRIANGLES,0,3);
+      gl.bindTexture(tex,null);
+      gl.enable(gl.DEPTH_TEST);
+    };
+  }
   const field=`
   uniform float reveal;
   float front(vec3 q){
@@ -153,9 +550,15 @@ window.menDView=(()=>{
     vec3 pigment=kind<.5?carbon:kind<1.5?tones[1]:kind<2.5?tones[3]:tones[4];
     float fill=pow(max(0.,dot(n,vec3(.61,-.74,.21))),4.);
     float strip=pow(max(0.,dot(n,vec3(.79,.58,.17))),5.);
-    vec3 light=pigment*(.14+.79*soft*soft)+.34*gloss*tones[5];
-    light+=mix(tones[1],tones[2],along)*(.45*fill+.24*edge+.28*strip)+.065*tones[0];
-    light*=(${detail?'.34':'.225'}+.88*depth)*lightness;
+    // A pinpoint reflection above a softer band of transmitted light.
+    vec3 tint=mix(tones[2],tones[5],.21+.56*along);
+    float depthFill=mix(.27,.49,daylight)+depth*.71;
+    float subsurface=pow(max(0.,dot(n,vec3(.53,-.56,.39))),3.);
+    vec3 light=pigment*(.31+.65*soft+(.06+.2*clarity)*subsurface)+.11*tint;
+    light*=depthFill*(.36+.60*lightness);
+    light=mix(light,tones[5],(.30+.25*clarity)*gloss+.26*pow(gloss,4.)+.12*strip+.095*fill+(.042+.125*clarity)*edge);
+    light=mix(light,tones[5],.17*daylight*(1.-depth));
+    light=mix(light,tint,clarity*lightness*(.055+.125*edge));
     float d=position.z+z*radius;
     gl_FragDepth=.5-d/${detail?'160.':'(160.*(1.-d/225.))'};
     float flash=1.-smoothstep(.13,.96,growth);
@@ -230,7 +633,10 @@ window.menDView=(()=>{
     vec3 rim=mix(tones[3],tones[5],.22+.62*glint);
     vec3 halo=mix(tones[2],tones[3],.34);
     vec3 rgb=energy*((.31+.26*glint)*line*rim+.245*mist*halo);
-    frag=vec4(rgb,max(max(rgb.r,rgb.g),rgb.b));
+    if(daylight>.5){
+      float alpha=energy*((.56+.3*glint)*line+.18*mist);
+      frag=vec4(mix(tones[1],tones[2],.2*glint)*alpha,alpha);
+    }else frag=vec4(rgb,max(max(rgb.r,rgb.g),rgb.b));
   }`;
 
   // Every particle starts on a real vertex of the molecular surface. Once
@@ -407,6 +813,14 @@ window.menDView=(()=>{
         gl_PointSize=min(32.,gl_PointSize*(1.+.08*crest));
       }
     }
+    if(daylight>.5){
+      // Ink compositing gives individual motes a readable edge on white.
+      vec3 ink=mix(tones[0],tones[1],.32+.6*u);
+      ink=mix(ink,tones[2],.16+.43*thread);
+      if(scatter.z>.986)ink=tones[4]*.88;
+      light=mix(mix(before,tones[0],.14),ink,catchUp);
+      alpha=min(1.,alpha*(1.+.38*catchUp));
+    }
     shade=vec4(light,alpha);
   }`;
   const sparkFragment=`#version 300 es
@@ -420,7 +834,7 @@ window.menDView=(()=>{
     if(rr>1.)discard;
     float spread=1.+1.55*flare;
     float core=exp(-rr*4.6*spread*spread);
-    float a=shade.a*(core+(.115+.064*flare)*exp(-rr*2.14));
+    float a=min(1.,shade.a*(core+(.115+.064*flare)*exp(-rr*2.14)));
     frag=vec4(shade.rgb*a,a);
   }`;
 
@@ -441,6 +855,7 @@ window.menDView=(()=>{
   out float accessibility;
   out float edge;
   out float tone;
+  out vec3 materialPoint;
   out vec3 fieldState;
   void main(){
     vec3 q=point/128.-vec3(2.,-1.,2.);
@@ -453,6 +868,7 @@ window.menDView=(()=>{
     float lane=dot(q,vec3(.55,.78,.21))+wave(q);
     float volts=reveal-2.-clamp(.455+lane*.01055,.12,.88);
     fieldState=vec3(potential,smoothstep(-.116,.116,volts)*charged,reveal-3.-releaseTime(q));
+    materialPoint=q;
     tone=smoothstep(-24.,29.,dot(q,vec3(.39,.67,-.38)));
     float w=${detail?'1.':'1.-(1.-parallel)*v.z/225.'};
     gl_Position=vec4(${detail?'v.xy*scale':'v.xy*fit-centre*w'},-v.z/80.,w);
@@ -464,11 +880,13 @@ window.menDView=(()=>{
   in float accessibility;
   in float edge;
   in float tone;
+  in vec3 materialPoint;
   in vec3 fieldState;
   uniform float parallel;
   ${transport}
   ${detail?'const vec2 lens=vec2(0.);':'uniform vec2 lens;'}
   ${color}
+  ${mineral}
   out vec4 frag;
   void main(){
     if(edge<0. || fieldState.z>=0.)discard;
@@ -482,16 +900,16 @@ window.menDView=(()=>{
     float bounce=pow(max(0.,dot(n,vec3(.16,-.89,.45))),3.);
     float depth=smoothstep(-30.,27.,position.z);
     float ao=clamp(accessibility,0.,1.);
-    float shape=.05+.95*ao;
-    float orient=smoothstep(-33.,32.,position.y+.57*position.x);
-    float hue=clamp(.92*orient+.59*tone-.34,0.,1.);
-    vec3 material=mix(tones[1],tones[3],.78*hue);
-    vec3 glazed=mix(material,tones[5],.35*lit*ao+.08*ao*ao);
-    vec3 diffuse=glazed*(.28+.79*lit*lit);
-    vec3 studio=tones[5]*shine*.29+tones[3]*(.67*fill+.17*bounce);
-    vec3 light=(diffuse+studio)*shape+tones[0]*(.40-.24*ao);
-    light+=mix(tones[2],tones[5],tone)*rim*(.11+.31*ao);
-    light*=${detail?'(.43+.66*depth)':'(.30+.69*depth)'};
+    vec3 interior=mix(tones[1],tones[5],.2+.41*ao+.17*daylight);
+    if(porcelain>.5){
+      interior=mix(vec3(.215,.461,.432),vec3(.933,.96,.912),.11+.55*ao+.2*lit+.09*depth);
+    }
+    vec4 glass=vec4(interior,.75+.35*(1.-ao)+.19*rim);
+    vec3 light=mineralLight(n,materialPoint,position,v,lens,ao,glass);
+    if(porcelain>.5){
+      light*=.73+.26*ao+.10*lit;
+      light+=vec3(.06,.08,.077)*rim*clarity;
+    }
     float band=1.-smoothstep(.0,.061,edge);
     float line=1.-smoothstep(.001,.009,edge);
     vec3 border=mix(tones[3],tones[5],.18+.82*line);
@@ -522,5 +940,5 @@ window.menDView=(()=>{
     return true;
   }
   return {sway:[0,0],get dock(){return [3.22+this.sway[1],.07+this.sway[0],.86]},attachField,sparkVertex,sparkFragment,maxWaves,crestVertex,crestFragment,atomData,field,ribbon,turns,atomVertex,atomFragment,surfaceVertex,surfaceFragment,
-    color,get tones(){return tones},control,progress:0};
+    color,mineral,refraction,optics,smoothEdges,get clarity(){return clarity},get porcelain(){return (document.documentElement.dataset.finish||'jade')==='jade'?1:0},get day(){return document.documentElement.dataset.theme==='light'?1:0},get tones(){return tones},control,progress:0};
 })();

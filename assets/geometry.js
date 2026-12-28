@@ -14,11 +14,11 @@ window.menDGeometry = (() => {
       return values;
     }
     const [nv,count] = new Uint32Array(data,0,2);
-    if (nv!==(shell?53904:50138) || count!==(shell?323460:278220) || data.byteLength!==8+nv*10+count*2) throw Error('Invalid 2X7J mesh');
+    if (nv!==(shell?53904:113090) || count!==(shell?323460:645036) || data.byteLength!==8+nv*10+count*2) throw Error('Invalid 2X7J mesh');
     const pos = new Int16Array(nv*3), rgba = new Uint8Array(nv*4);
     const delta = new Int16Array(data,8,nv*3);
     const colors = new Uint8Array(data,8+nv*6,nv*4);
-    const indices = new Uint16Array(data,8+nv*10,count);
+    const indices = shell?new Uint16Array(data,8+nv*10,count):new Uint32Array(count);
     for(let k=0;k<3;k++){
       let val=0;
       for(let i=0;i<nv;i++)pos[3*i+k]=(val+=delta[k*nv+i]);
@@ -34,7 +34,11 @@ window.menDGeometry = (() => {
         start+=indices[i];
         indices[i]=start;indices[i+1]+=start;indices[i+2]+=start;
       }
-    }else for(let i=1;i<count;i++)indices[i]+=indices[i-1];
+    }else{
+      // First-use order keeps signed index deltas small even above 65k vertices.
+      const step=new Int16Array(data,8+nv*10,count);
+      for(let i=0,index=0;i<count;i++)indices[i]=(index+=step[i]);
+    }
     return {pos,rgba,indices};
   }
   return function(shell=false){
@@ -45,7 +49,7 @@ window.menDGeometry = (() => {
       if(!window.DecompressionStream)throw Error('DecompressionStream unavailable');
       const script=document.createElement('script');
       window[key]=text=>{delete window[key];resolve(unpack(text,shell))};
-      script.src=esp?'assets/menD-potential.js':shell?'assets/menD-surface.js':'assets/mend.js';
+      script.src=esp?'assets/menD-potential.js':shell?'assets/menD-surface.js':'assets/mend.js?v=21';
       if(shell)script.fetchPriority='low';
       script.onload=script.onerror=()=>{
         if(window[key]){delete window[key];reject(Error('2X7J mesh unavailable'))}

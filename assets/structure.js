@@ -14,7 +14,7 @@
   const zoomOut=host.querySelector('[data-zoom="out"]');
   const close=dialog.querySelector('[data-close]');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-  const zh=document.documentElement.lang.startsWith('zh');
+  let zh=document.documentElement.lang.startsWith('zh');
   const identity=()=>[1,0,0,0,1,0,0,0,1];
   let ready=false,playing=false,visible=false,started=false;
   let frame=0,last=0,drag=null,zoom=1,ratio=1;
@@ -32,43 +32,37 @@
   ${view?.turns||''}
   ${view?.field||''}
   out float phase;
-  out vec3 N;
-  out float occ;
-  out vec3 v;
+  centroid out vec3 N;
+  centroid out float occlusion;
+  centroid out vec3 position;
+  centroid out vec3 materialPoint;
   void main(){
     mat3 spin=viewBasis();
     vec3 local=point/128.-vec3(2.,-1.,2.);
-    v=spin*local;
+    vec3 v=spin*local;position=v;
+    materialPoint=local;
     phase=front(local);
     N=spin*normal;
-    occ=ao;
+    occlusion=ao;
     gl_Position=vec4(v.xy*scale,-v.z/80.,1.);
   }`;
   const fragment=`#version 300 es
   precision highp float;
   ${view?.color||''}
   ${view?.ribbon||''}
-  in vec3 N;
-  in vec3 v;
-  in float occ;
+  ${view?.mineral||''}
+  ${view?.refraction(false)||''}
+  centroid in vec3 N;
+  centroid in vec3 position;
+  centroid in vec3 materialPoint;
+  centroid in float occlusion;
   out vec4 frag;
   void main(){
     if(phase>.034)discard;
-    vec3 n=normalize(N);
-    float depth=smoothstep(-29.,23.,v.z);
-    float rim=pow(1.-abs(n.z),1.6);
-    vec3 key=normalize(vec3(-.5,.84,.72));
-    float soft=.5+.5*dot(n,key);
-    float spec=pow(max(0.,dot(n,normalize(key+vec3(0.,0.,1.)))),32.);
-    float edge=pow(max(0.,dot(n,normalize(vec3(.82,.25,.51)))),3.);
-    float bottom=pow(max(0.,dot(n,normalize(vec3(-.25,-.85,.35)))),3.);
-    float tint=smoothstep(-29.,34.,v.x-v.y);
-    vec3 coat=silk(tint*.62+.28*soft);
-    vec3 pearl=mix(tones[2],tones[5],.78);
-    vec3 color=coat*(.18+.7*soft*soft+.35*bottom)+tones[0]*.25;
-    color+=pearl*(spec*.7+edge*.43+.65*rim)+tones[3]*.21*bottom;
-    color*=mix(.3,1.29,depth)*(.17+.83*occ);
-    frag=vec4(trace(pow(max(color,vec3(0.)),vec3(.78))),1.);
+    vec3 eye=vec3(0.,0.,1.);
+    vec4 glass=inside(N,position,eye,occlusion);
+    vec3 polished=mineralLight(N,materialPoint,position,eye,vec2(0.),occlusion,glass);
+    frag=vec4(trace(polished),1.);
   }`;
   function compile(type,source) {
     const shader=gl.createShader(type);
@@ -82,7 +76,7 @@
     gl.bindBuffer(target,b);
     gl.bufferData(target,array,gl.STATIC_DRAW);
   }
-  function pass(vs,fs,count){
+  function pass(vs,fs,count,shared){
     const program=gl.createProgram();
     for(const [type,code] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
       const shader=compile(type,code);
@@ -90,10 +84,10 @@
     }
     gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-    const vao=gl.createVertexArray();
+    const vao=shared||gl.createVertexArray();
     gl.bindVertexArray(vao);
     const u={};
-    for(const key of ['rotation','scale','turns','reveal','pixelScale','charged'])u[key]=gl.getUniformLocation(program,key);
+    for(const key of ['rotation','scale','turns','reveal','pixelScale','charged','daylight','porcelain','clarity'])u[key]=gl.getUniformLocation(program,key);
     u.tones=gl.getUniformLocation(program,'tones[0]');
     return {program,vao,u,count};
   }
@@ -124,6 +118,10 @@
     shown=-1;surface=null;
     ribbon=pass(vertex,fragment,mesh.indices.length);
     meshBuffers(mesh);
+    try{ribbon.optics=view.optics(gl,ribbon,fs=>pass(vertex,fs,ribbon.count,ribbon.vao))}
+    catch(error){console.warn('MenD · detail analytic light only',error)}
+    try{ribbon.resolve=view.smoothEdges(gl,pass)}
+    catch(error){console.warn('MenD · detail hardware antialiasing only',error)}
     const data=view.atomData();
     dots=pass(view.atomVertex(true),view.atomFragment(true),data.length/8);
     buffer(gl.ARRAY_BUFFER,data);
@@ -160,15 +158,22 @@
       gl.uniform1f(u.reveal,amount);
       if(u.charged)gl.uniform1f(u.charged,surface?.charged?1:0);
       gl.uniform3fv(u.tones,view.tones);
+      if(u.daylight)gl.uniform1f(u.daylight,view.day);
+      if(u.porcelain)gl.uniform1f(u.porcelain,view.porcelain);
+      if(u.clarity)gl.uniform1f(u.clarity,view.clarity);
       if(u.pixelScale)gl.uniform1f(u.pixelScale,canvas.width*scale*.5);
     }
-    if(amount<1){bind(ribbon);gl.drawElements(gl.TRIANGLES,ribbon.count,gl.UNSIGNED_SHORT,0)}
+    if(amount<1){
+      if(ribbon.optics)ribbon.optics(bind,scale*.5,scale*ratio*.5);
+      else{bind(ribbon);gl.drawElements(gl.TRIANGLES,ribbon.count,gl.UNSIGNED_INT,0)}
+    }
     if(amount>1){
       bind(surface);gl.enable(gl.CULL_FACE);
       gl.drawElements(gl.TRIANGLES,surface.count,gl.UNSIGNED_SHORT,0);
       gl.disable(gl.CULL_FACE);
     }
     if(amount>0&&amount<2){bind(dots);gl.drawArrays(gl.POINTS,0,dots.count)}
+    if(ribbon.resolve)ribbon.resolve(view.day);
   }
   // After a drag, keep the chosen angle but let the surface follow the page.
   function followPage(){
@@ -186,7 +191,7 @@
   function size(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h||!ready)return;
-    const dpr=Math.min(2.7,Math.max(1.65,window.devicePixelRatio||1),2000/Math.max(w,h));
+    const dpr=Math.min(2.95,Math.max(2,window.devicePixelRatio||1),2480/Math.max(w,h));
     const nx=Math.round(w*dpr),ny=Math.round(h*dpr);
     if(canvas.width!==nx||canvas.height!==ny){canvas.width=nx;canvas.height=ny}
     ratio=w/h;
@@ -332,6 +337,11 @@
     scroll();
   });
   window.addEventListener('mend-sway',()=>{if(visible&&!dialog.open&&!original.closest('.docked'))draw()});
+  window.addEventListener('profile-language',()=>{
+    zh=document.documentElement.lang.startsWith('zh');
+    shown=-1;update();
+    if(ready)draw();
+  });
   window.addEventListener('mend-color',()=>{if(visible)draw()});
   document.addEventListener('visibilitychange',update);
   reduced.addEventListener('change',()=>{if(reduced.matches)stop()});

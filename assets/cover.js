@@ -31,8 +31,7 @@
   // Reading MediaQueryList.matches inside every frame can consume a pending
   // change in Chromium. Sample it once, then only accept preference events.
   let reduceMotion=reduced.matches;
-  const zh=document.documentElement.lang.startsWith('zh');
-  const text=(cn,en)=>zh?cn:en;
+  const text=(cn,en)=>document.documentElement.lang==='en'?en:cn;
   const clamp=(x,l,r)=>Math.max(l,Math.min(x,r));
   const identity=[1,0,0, 0,1,0, 0,0,1];
 
@@ -51,32 +50,14 @@
 
   // Both paths share the same material. With software rasterization, interpolate
   // vertex lighting only in motion, then resolve the final image at full quality.
-  const lightModel=`
+  const lightModel=fast=>`
 uniform vec2 lens;
-float spec(vec3 n,vec3 d,float e){return pow(max(0.,dot(n,normalize(d))),e);}
+${view.mineral}
+${fast?'':view.refraction(true)}
 vec3 illuminate(vec3 N,vec3 surface,vec3 position,float occlusion){
   vec3 v=normalize(vec3(-position.xy,225.-position.z));
-  vec3 n=normalize(N);
-  vec3 r=reflect(-v,n);
-  vec3 up=normalize(vec3(-.55+.35*lens.x,.91+.29*lens.y,.74));
-  float dz=smoothstep(-29.,25.,position.z);
-  float edge=pow(1.-clamp(abs(dot(n,v)),0.,1.),2.15);
-  float key=clamp(.34+.66*dot(n,up),0.,1.);
-  float soft=spec(r,vec3(-.48,.83,.28),5.);
-  float bar=spec(r,vec3(-.51,.77,.27),38.);
-  float side=spec(r,vec3(.96,.38,-.42),9.)+spec(r,vec3(.12,.61,-.91),11.);
-  float low=spec(r,vec3(.27,-.79,-.28),9.);
-  float reflected=spec(r,vec3(-.6,-.05,-.56),10.);
-  float tone=.65*smoothstep(-32.,27.,position.x-.56*position.y)+.35*smoothstep(-25.,25.,surface.x+.36*surface.y);
-  vec3 body=silk(tone*.50+key*.32);
-  body=mix(body,tones[3],.31*soft+.17*side);
-  vec3 base=body*(.30+.85*key*key)+tones[0]*.25;
-  base=mix(base,tones[5],.29*key*key);
-  vec3 light=tones[5]*(.41*soft+.69*bar)+tones[3]*(.55*side+.47*reflected)+mix(tones[2],tones[4],.43)*.37*low;
-  vec3 halo=mix(tones[3],tones[5],.35+.48*edge);
-  vec3 result=(base+light)*(.135+.94*occlusion*occlusion)+edge*halo*(.42+.61*occlusion);
-  result*=.13+1.16*dz;
-  return mix(tones[0]*.51,result,.29+.71*smoothstep(-29.,10.,position.z));
+  vec4 glass=${fast?'vec4(mix(tones[1],tones[5],(.28+.72*daylight)*(.38+.58*occlusion)),.85+.47*(1.-occlusion))':'inside(N,position,v,occlusion)'};
+  return mineralLight(N,surface,position,v,lens,occlusion,glass);
 }`;
   const vertex=fast=>`#version 300 es
 precision highp float;
@@ -86,10 +67,10 @@ layout(location=2) in float ao;
 uniform mat3 basis;
 uniform vec2 fit;
 uniform vec2 centre;
-out vec3 position;
+centroid out vec3 position;
 out float phase;
 ${view.field}
-${fast?view.color+lightModel+'out vec3 shaded;':'out vec3 N; out vec3 surface; out float occlusion;'}
+${fast?view.color+lightModel(true)+'centroid out vec3 shaded;':'centroid out vec3 N; centroid out vec3 surface; centroid out float occlusion;'}
 void main(){
   vec3 local=point/128. - vec3(2.,-1.,2.);
   vec3 v=basis*local;
@@ -101,20 +82,15 @@ void main(){
 }`;
   const fragment=fast=>`#version 300 es
 precision highp float;
-in vec3 position;
+centroid in vec3 position;
 ${view.color}
 ${view.ribbon}
 out vec4 frag;
-${fast?'in vec3 shaded;':lightModel+'in vec3 N; in vec3 surface; in float occlusion;'}
-float grain(vec2 p){
- vec3 p3=fract(p.xyx*vec3(.1031,.103,.0973));
- p3+=dot(p3,p3.yzx+33.33);
- return fract((p3.x+p3.y)*p3.z)-.5;
-}
+${fast?'centroid in vec3 shaded;':lightModel(false)+'centroid in vec3 N; centroid in vec3 surface; centroid in float occlusion;'}
 void main(){
  if(phase>.034)discard;
  vec3 color=${fast?'shaded':'illuminate(N,surface,position,occlusion)'};
- frag=vec4(trace(color)+.014*grain(gl_FragCoord.xy),1.);
+ frag=vec4(trace(color),1.);
 }`;
 
   // Soft background lights with parallax. Independent of the protein's atom data.
@@ -188,7 +164,7 @@ void main(){
 }`;
 
   let gl, ribbon, quick, dots, hull, dust, aura, surface, sparks;
-  let economy=false,light=false;
+  let economy=false,light=false,slowFrames=0;
   function program(vs,fs,shared,feedback){
     const p=gl.createProgram();
     for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
@@ -203,7 +179,7 @@ void main(){
     const vao=shared||gl.createVertexArray();
     gl.bindVertexArray(vao);
     const u={};
-    for(const name of ['fit','centre','basis','lens','reveal','pixelScale','charged','resolution','parallel','sway'])u[name]=gl.getUniformLocation(p,name);
+    for(const name of ['fit','centre','basis','lens','reveal','pixelScale','charged','resolution','parallel','sway','daylight','porcelain','clarity'])u[name]=gl.getUniformLocation(p,name);
     if(feedback)for(const name of ['orbit','brush','waveCount'])u[name]=gl.getUniformLocation(p,name);
     if(feedback || vs===view.crestVertex){
       u.fronts=gl.getUniformLocation(p,'fronts[0]');
@@ -270,6 +246,12 @@ void main(){
     space(!stopped);
     ribbon=program(vertex(false),fragment(false));
     meshBuffers(ribbon,mesh);
+    try{ribbon.optics=view.optics(gl,ribbon,fs=>program(vertex(false),fs,ribbon.vao))}
+    catch(error){console.warn('MenD · analytic light only',error)}
+    try{ribbon.resolve=view.smoothEdges(gl,program)}
+    catch(error){console.warn('MenD · hardware antialiasing only',error)}
+    quick=null;
+    slowFrames=0;
     if(economy)quick=program(vertex(true),fragment(true),ribbon.vao);
     hull=window.menDBounds;
     if(!hull || hull.length<3)throw Error('Missing frame');
@@ -381,10 +363,12 @@ void main(){
       // model float as the type scrolls away and the particles fill the page.
       const target=route.target;
       const enter=target.cy+about-innerHeight-target.height*.5;
-      camera.frame=smooth(Math.min(research,enter-h*.25),Math.max(research+1,enter),y);
+      // Without a surface the hidden Experience frame reports a zero
+      // rectangle. It must not move the camera or cover the still image.
+      camera.frame=chargeFrame.hidden?0:smooth(Math.min(research,enter-h*.25),Math.max(research+1,enter),y);
       const cy=target.cy+Math.max(0,about-y);
       camera.anchorY=mix(cy,route.top+h*.45,close);
-      clarity=smooth(Math.min(enter,about-h*.42),Math.min(about,enter+h*.44),y);
+      clarity=chargeFrame.hidden?0:smooth(Math.min(enter,about-h*.42),Math.min(about,enter+h*.44),y);
       if(route.pinned){
         // Carry the research viewer into the next section. At the handoff both
         // canvases use the same orientation, orthographic scale and screen centre.
@@ -433,6 +417,7 @@ void main(){
   }
   function onScroll(){
     if(full.open)return;
+    if(drag && scrollY>cssH*.23)releaseDrag();
     const last=camera.page;
     locate();
     if(last===camera.page||!available||stopped)return;
@@ -447,6 +432,7 @@ void main(){
   // Perspective bounds of the real geometry, including the atom layer.
   // Framing is independent of the displayed representation and never stretches it.
   function paint(mat,seconds){
+    const white=view.day;
     if(!available)return;
     const parallel=camera.ortho&&!full.open;
     if(parallel){
@@ -480,9 +466,16 @@ void main(){
       // Fixed focal length at each viewport size. The silhouette may extend beyond the frame.
       const vertical=portrait.matches;
       const distance=vertical?Math.min(w*1.91/86,headroom*h*1.98/64):Math.min(.95*w/86,h*1.25/64);
-      s=distance*(vertical?1.08:1.25);
-      dx=vertical?.075:.36;
-      dy=vertical?1-1.34*headroom:.024;
+      s=distance*(vertical?(white?.95:1.08):(white?1.055:1.25));
+      dx=vertical?(white?.056:.075):(white?.41:.36);
+      dy=vertical?1-(white?1.16:1.34)*headroom:.024;
+      if(exhibit>0){
+        const t=exhibit*exhibit*(3-2*exhibit);
+        dx=mix(dx,.018,t);
+        dy=mix(dy,.012,t);
+        const fit=Math.min(.948*w/(x1-x0+3.),.79*h/(y1-y0+3.));
+        s=mix(s,vertical?Math.min(s*1.18,fit*1.52):Math.min(s,fit),t);
+      }
       const readingScale=route.mobile ? Math.min(w/57,h/52) : Math.min(w/93,h/53);
       s=mix(s,readingScale*camera.scale,camera.mix);
       dx=mix(dx,camera.x,camera.mix);
@@ -533,9 +526,12 @@ void main(){
         gl.uniform1f(u.resolution,w/cssW*clamp(cssW/1350,.62,1.6)*density);
       }
       if(u.tones)gl.uniform3fv(u.tones,view.tones);
+      if(u.daylight)gl.uniform1f(u.daylight,white);
+      if(u.porcelain)gl.uniform1f(u.porcelain,view.porcelain);
+      if(u.clarity)gl.uniform1f(u.clarity,view.clarity);
       if(u.pixelScale)gl.uniform1f(u.pixelScale,s);
     }
-    if(!full.open){
+    if(!full.open&&!white){
       gl.disable(gl.DEPTH_TEST);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -549,16 +545,25 @@ void main(){
       gl.disable(gl.BLEND);
       gl.enable(gl.DEPTH_TEST);
     }
-    if(amount<1){bind(light?quick:ribbon);gl.drawElements(gl.TRIANGLES,ribbon.count,gl.UNSIGNED_SHORT,0)}
+    if(amount<1){
+      if(!light&&ribbon.optics)ribbon.optics(bind,s/w,s/h);
+      else{
+        bind(light?quick:ribbon);
+        gl.enable(gl.CULL_FACE);
+        gl.drawElements(gl.TRIANGLES,ribbon.count,gl.UNSIGNED_INT,0);
+        gl.disable(gl.CULL_FACE);
+      }
+    }
     if(amount>1&&amount<4){
       bind(surface);gl.enable(gl.CULL_FACE);
       gl.drawElements(gl.TRIANGLES,surface.count,gl.UNSIGNED_SHORT,0);
       gl.disable(gl.CULL_FACE);
     }
     if(amount>0&&amount<2){bind(dots);gl.drawArrays(gl.POINTS,0,dots.count)}
+    if(!light && amount<=3 && ribbon.resolve)ribbon.resolve(white);
     if(amount>3){
       gl.enable(gl.BLEND);
-      gl.blendFunc(gl.ONE,gl.ONE);
+      gl.blendFunc(gl.ONE,white?gl.ONE_MINUS_SRC_ALPHA:gl.ONE);
       gl.depthMask(false);
       const span=126*s*cssW/w;
       cloud.x=(1-centreX)*cssW*.5;
@@ -598,6 +603,7 @@ void main(){
     uploadFronts(rim.u,span);
     gl.uniform2f(rim.u.halfScreen,cssW*.5,cssH*.5);
     gl.uniform3fv(rim.u.tones,view.tones);
+    gl.uniform1f(rim.u.daylight,view.day);
     gl.uniform4f(rim.u.margins,route.right-cssW*.5,cssH*.5-route.top,
       cssH*.5-route.bottom,smooth(0,1,(view.progress-3.76)/.24));
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,386,waves.length);
@@ -676,6 +682,7 @@ void main(){
   }
 
   let available=false,starting=false,job=0,stamp=0,cssH=1,cssW=1;
+  let exhibit=0,desiredExhibit=0;
   let headroom=.45,lampX=0,lampY=0;
   let driftX=0,driftY=0;
   let stopped=reduceMotion,drag=null,moved=false,tracked=false,changed=false;
@@ -750,8 +757,8 @@ void main(){
   function resolution(moving){
     light=moving&&economy;
     const w=cssW,h=cssH;
-    const budget=light?680000:3200000;
-    const dpr=Math.min(Math.max(devicePixelRatio || 1,1.32),2.45,2440/w,1950/h,Math.sqrt(budget/(w*h)));
+    const budget=light?1500000:(economy?3350000:6050000);
+    const dpr=Math.min(Math.max(devicePixelRatio || 1,cssW<860?2.65:2),3,4096/w,3096/h,Math.sqrt(budget/(w*h)));
     const nx=Math.round(w*dpr),ny=Math.round(h*dpr);
     if(canvas.width!==nx || canvas.height!==ny){canvas.width=nx;canvas.height=ny}
     gl.viewport(0,0,nx,ny);
@@ -776,7 +783,17 @@ void main(){
   function tick(now){
     job=0;
     if(!canRun()){stamp=0;cloud.live=false;return}
-    const dt=stamp?Math.min(economy?115:55,now-stamp):16;
+    // Some software drivers accept the high-performance context. Measure
+    // successive active frames, ignoring time spent in a background tab.
+    const elapsedMs=stamp?now-stamp:0;
+    if(!economy && quick!==false && elapsedMs>0){
+      slowFrames=elapsedMs>62 && elapsedMs<1700 ? slowFrames+1 : 0;
+      if(slowFrames>=4){
+        try{quick=program(vertex(true),fragment(true),ribbon.vao);economy=true}
+        catch{quick=false}
+      }
+    }
+    const dt=stamp?Math.min(economy?115:55,elapsedMs):16;
     const idleMove=!tracked&&!drag&&!stopped&&(full.open||camera.page===0);
     const orbiting=!!sparks&&!stopped&&!cloud.paused&&!full.open&&view.progress>3.9;
     if(orbiting && cloud.live && !cloud.tip && !cloud.tail && !waves.length && view.progress===4 &&
@@ -806,7 +823,10 @@ void main(){
       view.sway[1]=settle(pitch,driftY);
       if(camera.ortho&&view.progress<3)window.dispatchEvent(new Event('mend-sway'));
     }
-    const active=(!stopped&&!full.open&&(view.sway[0]!==driftX||view.sway[1]!==driftY)) || idleMove || (!stopped&&!drag&&(lampX!==goalX||lampY!==goalY)) || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep;
+    if(exhibit!==desiredExhibit){
+      exhibit=clamp(exhibit+(desiredExhibit?dt/570:-dt/675),0,1);
+    }
+    const active=exhibit!==desiredExhibit||(!stopped&&!full.open&&(view.sway[0]!==driftX||view.sway[1]!==driftY)) || idleMove || (!stopped&&!drag&&(lampX!==goalX||lampY!==goalY)) || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep;
     const seconds=dt*.001;
     if(orbiting && cloud.live){
       const gain=smooth(0,1,(view.progress-3.9)*10);
@@ -834,6 +854,7 @@ void main(){
     schedule();
   }
   function toggle(){
+    releaseDrag();
     if(!stopped)freeze();
     forgetBrush();cloud.live=false;
     stopped=!stopped;
@@ -844,6 +865,7 @@ void main(){
     sync();
   }
   function restore(){
+    releaseDrag();
     changed=false;tracked=false;drag=null;
     if(stopped)camera.angle=camera.roll=camera.tilt=camera.mix=0;
     basis=initial();offsetX=offsetY=goalX=goalY=elapsed=originX=originY=lampX=lampY=0;
@@ -871,6 +893,7 @@ void main(){
   });
 
   function expand(){
+    releaseDrag();
     if(full.open){full.close();return}
     if(!available)return;
     returnFocus=document.activeElement===fitting?fitting:canvas;
@@ -1000,12 +1023,29 @@ void main(){
   // Inline, keep vertical page scrolling. In the expanded viewer two fingers zoom the model.
   const fingers=new Map();
   let pinchStart=null;
+  const hero=intro.closest('.hero');
+  function showStructure(active){
+    const focus=active && !full.open && camera.page<cssH*.23;
+    desiredExhibit=focus && !reduceMotion?1:0;
+    hero.classList.toggle('inspecting',focus);
+  }
+  function releaseDrag(){
+    if(!drag&&!pinchStart&&!fingers.size)return;
+    const id=drag?.id;
+    fingers.clear();pinchStart=null;drag=null;
+    stage.classList.remove('held');showStructure(false);
+    if(id!==undefined && canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
+    schedule();
+  }
+  window.addEventListener('blur',releaseDrag);
+  window.addEventListener('pagehide',releaseDrag);
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Tab')releaseDrag()});
   function distance(){
     const [p,q]=fingers.values();
     return Math.hypot(p.x-q.x,p.y-q.y);
   }
   canvas.addEventListener('pointerdown',e=>{
-    if(!available || e.button!==0)return;
+    if(!available || e.button!==0 || e.ctrlKey || e.metaKey)return;
     if(full.open && e.pointerType==='touch'){
       fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
       canvas.setPointerCapture(e.pointerId);
@@ -1033,7 +1073,7 @@ void main(){
     if(!drag || e.pointerId!==drag.id)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(!moved && Math.hypot(dx,dy)<5)return;
-    if(!moved)freeze();
+    if(!moved){freeze();showStructure(true)}
     changed=moved=true;
     const speed=4.5/(Math.min(cssW,cssH)*Math.sqrt(zoom));
     basis=rotate(basis,dx*speed,dy*speed);
@@ -1054,7 +1094,7 @@ void main(){
         [originX,originY]=aim(e);
       }
     }
-    drag=null;
+    drag=null;showStructure(false);
     stage.classList.remove('held');
     schedule();
   }
@@ -1078,6 +1118,7 @@ void main(){
     e.preventDefault();
   });
   function fallback(){
+    releaseDrag();
     fingers.clear();pinchStart=null;
     forgetBrush();cloud.live=false;cue.hidden=cloudControl.hidden=true;
     available=starting=false;canvas.tabIndex=-1;
@@ -1099,6 +1140,11 @@ void main(){
         if(economy)gl=canvas.getContext('webgl2',{...opts,antialias:false});
       }
       if(!gl)return fallback();
+      // Software implementations can still accept a context with no
+      // performance caveat. Only keep the boolean, never the device name.
+      const info=gl.getExtension('WEBGL_debug_renderer_info');
+      if(info && /swiftshader|llvmpipe|software rasterizer|basic render driver/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
+        economy=true;
       const mesh=await window.menDGeometry();
       if(gl.isContextLost())return fallback();
       setup(mesh);available=true;
@@ -1116,8 +1162,12 @@ void main(){
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()});
   canvas.addEventListener('webglcontextrestored',start);
   window.addEventListener('mend-color',schedule);
+  window.addEventListener('profile-language',()=>{
+    for(const el of stage.querySelectorAll('button[aria-label]'))el.title=el.getAttribute('aria-label');
+    resize();sync();
+  });
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){forgetBrush();cloud.live=false;stamp=0}
+    if(document.hidden){releaseDrag();forgetBrush();cloud.live=false;stamp=0}
     else schedule();
   });
   for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',schedule);

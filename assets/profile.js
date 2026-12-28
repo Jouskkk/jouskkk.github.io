@@ -3,8 +3,32 @@
   document.documentElement.classList.add('js');
   const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s));
   const header=$('header'), menu=$('.menu'), nav=$$('nav a'), lang=$('.lang');
-  const en=document.documentElement.lang==='en';
-  const baseLang=lang.getAttribute('href');
+  let en=document.documentElement.lang==='en';
+  const root=document.documentElement, theme=$('.theme');
+  function themeLabel(){
+    const toDark=root.dataset.theme==='light';
+    const title=en?(toDark?'Switch to dark background':'Switch to white background')
+      :(toDark?'切换到深色背景':'切换到白色背景');
+    theme.title=title;
+    theme.setAttribute('aria-label',title);
+  }
+  function applyTheme(){
+    const night=root.dataset.theme==='dark';
+    $('meta[name="theme-color"]').content=night?'#030610':'#ffffff';
+    const [slim,wide]=$$('source[data-night]');
+    slim.media=night?'(max-width:479px), (orientation:portrait)':'not all';
+    wide.media=night?'all':'not all';
+    themeLabel();
+  }
+  applyTheme();
+  theme.hidden=false;
+  theme.addEventListener('click',()=>{
+    root.dataset.theme=root.dataset.theme==='dark'?'light':'dark';
+    try{localStorage.setItem('sl-theme',root.dataset.theme)}catch{}
+    applyTheme();
+    window.dispatchEvent(new Event('mend-theme'));
+  });
+  let baseLang=lang.getAttribute('href');
   const sections=nav.map(a=>$(a.hash));
   const changeMenu=open=>{
     header.classList.toggle('open',open);
@@ -64,7 +88,9 @@
     updateBar();
   }));
   $$('a[href="#publications"],.topics a').forEach(a=>a.addEventListener('click',()=>showList(a.hash)));
-  window.addEventListener('hashchange',locationChanged);
+  window.addEventListener('hashchange',()=>{if(languageTraversal!==location.href)locationChanged()});
+  // Direct section links also need a single active publication list.
+  showList(location.hash);
   locationChanged();
   let scheduled=false;
   function updateBar(){
@@ -96,12 +122,111 @@
   new ResizeObserver(schedule).observe(document.querySelector('main'));
   updateBar();
 
+  // Bind the alternate strings once. Preserve both WebGL contexts, pointer
+  // handlers, active tabs and focus by replacing only text nodes and attributes.
+  const translations=[];
+  for(const node of $$('[data-alt]')){
+    const pieces=Array.from(node.childNodes).filter(t=>t.nodeType===3 && t.data.trim());
+    for(const [key,other] of JSON.parse(node.dataset.alt)){
+      const text=typeof key==='number'?pieces[key]:null;
+      const current=text?text.data:node.getAttribute(key);
+      translations.push({node,key,text,zh:en?other:current,english:en?current:other});
+    }
+    node.removeAttribute('data-alt');
+  }
+  function language(next){
+    if(en===next)return;
+    en=next;
+    root.lang=en?'en':'zh-CN';
+    for(const item of translations){
+      const value=en?item.english:item.zh;
+      if(item.text)item.text.data=value;
+      else item.node.setAttribute(item.key,value);
+    }
+    baseLang=en?'index.html':'en.html';
+    for(const output of $$('.copy-id output'))output.textContent='';
+    themeLabel();
+    setHeadingHeight();
+  }
+  function readingPlace(){
+    const atEnd=scrollY+innerHeight>=root.scrollHeight-3;
+    const top=header.getBoundingClientRect().height;
+    // Align a section heading at stops, or the item being read between stops.
+    const section=sections.findLast(el=>el.getBoundingClientRect().top<top+3)||sections[0];
+    let anchor=section;
+    if(section.getBoundingClientRect().top<top-18){
+      const line=top+.13*(innerHeight-top);
+      const row=Array.from(section.querySelectorAll('article')).find(el=>{
+        const b=el.getBoundingClientRect();
+        return b.height>0 && b.top<=line && b.bottom>=top;
+      });
+      if(row)anchor=row;
+    }
+    const offset=anchor.getBoundingClientRect().top;
+    return ()=>window.scrollTo({top:atEnd?root.scrollHeight:scrollY+anchor.getBoundingClientRect().top-offset,behavior:'instant'});
+  }
+  function refreshLanguage(){
+    updateBar();
+    window.dispatchEvent(new Event('profile-language'));
+    requestAnimationFrame(()=>root.classList.remove('translating'));
+  }
+  lang.addEventListener('click',event=>{
+    if(event.button || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey)return;
+    event.preventDefault();
+    updateBar();
+    const restore=readingPlace(),target=lang.href;
+    const state={profileLang:!en,patents:!$('#patents').hidden};
+    // An offline tab may have an opaque origin. The in-place edition can still
+    // be switched and navigated with Back even if rewriting the path is denied.
+    try{
+      history.replaceState({...history.state,profileLang:en,patents:state.patents,
+        languageExit:{y:scrollY,w:innerWidth,h:innerHeight}},'');
+      // A direct fragment can override the saved offset on Back. Limit
+      // manual restoration to the entry whose scroll offset we recorded.
+      const previous=history.scrollRestoration;
+      if(previous)history.scrollRestoration='manual';
+      try{
+        try{history.pushState(state,'',target)}
+        catch{history.pushState(state,'')}
+      }finally{if(previous)history.scrollRestoration=previous}
+    }catch{}
+    root.classList.add('translating');
+    language(!en);
+    restore();
+    refreshLanguage();
+  });
+  let languageTraversal='';
+  window.addEventListener('popstate',event=>{
+    const next=event.state?.profileLang??location.pathname.endsWith('/en.html');
+    if(next===en)return;
+    root.classList.add('translating');
+    languageTraversal=location.href;
+    language(next);
+    showList(event.state?.patents?'#patents':location.hash);
+    refreshLanguage();
+    // On traversal Chromium can snap the first URL to its fragment
+    // even when the reader had scrolled further before changing language.
+    const exit=event.state?.languageExit;
+    if(exit && exit.w===innerWidth && exit.h===innerHeight)window.scrollTo({top:exit.y,behavior:'instant'});
+    requestAnimationFrame(()=>{
+      if(exit && history.scrollRestoration==='manual')history.scrollRestoration='auto';
+      languageTraversal='';
+    });
+  });
+  // Relinquish initial fragment positioning to the browser before enabling
+  // smooth scrolling for deliberate navigation inside this document.
+  function initialLayout(){
+    requestAnimationFrame(()=>requestAnimationFrame(()=>root.classList.add('scroll-ready')));
+  }
+  if(document.readyState==='complete')initialLayout();
+  else window.addEventListener('load',initialLayout,{once:true});
+
   const ref=$('#reference'),pre=ref.querySelector('pre'),copy=$('#copy-ref'),copyLabel=copy.querySelector('span');
-  const initial=copyLabel.textContent;
+
   $$('.cite').forEach(button=>button.addEventListener('click',()=>{
     const id=button.dataset.item;
     pre.textContent=$('#bib-'+id).content.textContent;
-    copyLabel.textContent=initial;
+    copyLabel.textContent=en?'Copy citation':'复制引用';
     const save=$('#save-ref');
     save.download=id+'.bib';
     // Local files have opaque origins in some browsers. Use the embedded citation offline.
