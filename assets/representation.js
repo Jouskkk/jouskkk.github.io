@@ -507,10 +507,10 @@ window.menDView=(()=>{
       valid=valid && gl.checkFramebufferStatus(fb)===gl.FRAMEBUFFER_COMPLETE;
       gl.bindTexture(tex,null);gl.bindRenderbuffer(rb,null);gl.bindFramebuffer(fb,null);
     }
-    return (bind,scaleX,scaleY,front=owner)=>{
+    return (bind,scaleX,scaleY,front=owner,scale=1)=>{
       const draw=()=>gl.drawElements(gl.TRIANGLES,front.count,gl.UNSIGNED_INT,0);
       const W=gl.drawingBufferWidth,H=gl.drawingBufferHeight;
-      const ratio=Math.min(front===owner ? .75 : .44,Math.sqrt(1820000/(W*H)));
+      const ratio=Math.min(front===owner ? .75 : Math.max(.30,.44*scale),Math.sqrt(1820000/(W*H)));
       gl.activeTexture(gl.TEXTURE0);
       allocate(Math.max(1,Math.round(W*ratio)),Math.max(1,Math.round(H*ratio)));
       if(!valid){bind(front);gl.uniform4f(front.u.film,0,0,0,0);draw();return}
@@ -529,13 +529,15 @@ window.menDView=(()=>{
       gl.viewport(0,0,W,H);
       gl.activeTexture(gl.TEXTURE1);gl.bindTexture(tex,image);
       gl.generateMipmap(tex);
+      const target=scale<1&&front.target?.begin(W,H,scale)?front.target:null;
       bind(front);
       gl.uniform1i(front.u.beneath,1);
-      gl.uniform4f(front.u.film,1/W,1/H,scaleX,scaleY);
+      gl.uniform4f(front.u.film,1/(target?target.w:W),1/(target?target.h:H),scaleX,scaleY);
       draw();
       gl.disable(gl.CULL_FACE);
       gl.bindTexture(tex,null);
       gl.activeTexture(gl.TEXTURE0);gl.bindTexture(tex,null);
+      if(target)target.present(bind,W,H,front.count);
     };
   }
   // Antialias the rendered model only. Sample across the contour to

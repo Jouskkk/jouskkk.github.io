@@ -252,11 +252,69 @@ void main(){
     data(gl.ARRAY_BUFFER,mesh.rgba);attribute(1,3,gl.BYTE,true,4,0);attribute(2,1,gl.UNSIGNED_BYTE,true,4,3);
     layer.elements=data(gl.ELEMENT_ARRAY_BUFFER,mesh.indices);layer.count=mesh.indices.length;
   }
-  async function loadMotion(owner){
-    if(economy||!owner.optics)return;
+  // Under pressure, shade a smaller image of the current pose. Draw that image
+  // back onto the actual triangles: the display grid and its multisample edge
+  // coverage never change during a drag.
+  function motionTarget(owner){
+    const front=program(vertex(false),`#version 300 es
+precision highp float;
+in float phase;
+centroid in float occlusion;
+uniform vec2 displaySize;
+uniform sampler2D frame;
+${view.color}
+out vec4 frag;
+void main(){
+  if(phase>.034)discard;
+  vec2 size=vec2(textureSize(frame,0));
+  vec2 pixel=gl_FragCoord.xy/displaySize*size-.5;
+  vec2 f=fract(pixel);
+  vec2 uv=(floor(pixel)+mix(f,smoothstep(vec2(0.),vec2(1.),f),.45)+.5)/size;
+  vec4 c=texture(frame,uv);
+  // At a subpixel tip the material image can have zero coverage. Supply a
+  // local stone color while the native geometry determines true visibility.
+  vec3 edge=porcelain>.5?mix(vec3(.43,.64,.58),vec3(.84,.90,.85),occlusion):mix(tones[1],tones[2],occlusion);
+  frag=vec4(c.a>.025?c.rgb/max(c.a,.001):edge,1.);
+}`,owner.vao);
+    const size=gl.getUniformLocation(front.p,'displaySize');
+    const fb=gl.createFramebuffer(),image=gl.createTexture(),depth=gl.createRenderbuffer();
+    let w=0,h=0,complete=false;
+    return {
+      begin(W,H,scale){
+        const width=Math.max(1,Math.round(W*scale)),height=Math.max(1,Math.round(H*scale));
+        gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+        if(w!==width||h!==height){
+          w=width;h=height;
+          // Preserve the optical textures bound to units 0 and 1.
+          gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,image);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,image,0);
+          gl.bindRenderbuffer(gl.RENDERBUFFER,depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h);
+          gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+          gl.bindRenderbuffer(gl.RENDERBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE1);
+          complete=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+        }
+        if(!complete){gl.bindFramebuffer(gl.FRAMEBUFFER,null);return false}
+        gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);return true;
+      },
+      get w(){return w},get h(){return h},
+      present(bind,W,H,count){
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);
+        gl.bindTexture(gl.TEXTURE_2D,image);bind(front);gl.uniform2f(size,W,H);
+        gl.enable(gl.CULL_FACE);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);gl.disable(gl.CULL_FACE);
+        gl.bindTexture(gl.TEXTURE_2D,null);
+      }
+    };
+  }
+  async function loadMotion(owner,pending){
+    if(!pending||!owner.optics)return;
     try{
-      const indices=await window.menDGeometry('motion');
-      if(!available||owner!==ribbon||gl.isContextLost())return;
+      const indices=await pending;
+      if(!indices||!available||owner!==ribbon||gl.isContextLost())return;
       const layer=program(vertex(false,true),motionFragment,owner.vao);
       layer.u.film=gl.getUniformLocation(layer.p,'film');
       layer.u.beneath=gl.getUniformLocation(layer.p,'beneath');
@@ -265,6 +323,8 @@ void main(){
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,owner.elements);
       gl.bindVertexArray(null);
       owner.motion=layer;
+      try{layer.target=motionTarget(owner)}
+      catch(error){console.warn('MenD · native motion shading only',error)}
       schedule();
     }catch(error){console.warn('MenD · full ribbon mesh in motion',error)}
   }
@@ -642,7 +702,11 @@ void main(){
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,front.elements);
         ribbon.boundElements=front.elements;
       }
-      if(!light&&ribbon.optics)ribbon.optics(bind,s/w,s/h,front);
+      if(!light&&ribbon.optics){
+        // Reserve at least one material sample per CSS pixel on large displays.
+        const scale=polished&&drag&&moved&&watch?Math.min(1,Math.max(dragLevels[dragLevel],cssW/w)):1;
+        ribbon.optics(bind,s/w,s/h,front,scale);
+      }
       else{
         bind(light?quick:ribbon);
         gl.enable(gl.CULL_FACE);
@@ -851,6 +915,38 @@ void main(){
     if(!available)return;
     resolution((!stopped && !tracked && !view.choosing && camera.page===0) || movingPage || Boolean(drag || pinchStart));
     draw();
+  }
+  // Sample display callbacks separately from pointer events. A slow hand or
+  // a stationary click should never look like a slow graphics processor.
+  const dragLevels=[1,.74,.58,.48];
+  let dragLevel=0,lastInput=-Infinity,watch=0,lastFrame=0,observed=0,missed=0;
+  function sampleDrag(now){
+    watch=0;
+    if(!drag||!moved||!available||document.hidden||now-lastInput>160){
+      const heldStill=lastFrame&&drag&&moved&&available&&!document.hidden;
+      lastFrame=observed=missed=0;
+      if(heldStill)schedule();
+      return;
+    }
+    const dt=now-lastFrame;
+    if(lastFrame&&dt>0&&dt<160){
+      observed+=dt;
+      if(dt>21)missed+=dt;
+      if(observed>=285){
+        if(missed>observed*.19&&dragLevel<dragLevels.length-1){
+          dragLevel++;
+          schedule();
+        }
+        observed=missed=0;
+      }
+    }
+    lastFrame=now;watch=requestAnimationFrame(sampleDrag);
+  }
+  function timeDrag(){
+    const now=performance.now();
+    if(now-lastInput>14000)dragLevel=0;
+    lastInput=now;
+    if(!watch&&ribbon.motion?.target&&view.progress<1)watch=requestAnimationFrame(sampleDrag);
   }
   function polishedMotion(moving){
     return !!(moving&&!economy&&ribbon.motion&&(view.progress===0||(drag&&view.progress<1)));
@@ -1206,7 +1302,7 @@ void main(){
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
     if(!moved && Math.hypot(dx,dy)<5)return;
     if(!moved){freeze();showStructure(true)}
-    changed=moved=true;
+    changed=moved=true;timeDrag();
     const speed=4.5/(Math.min(cssW,cssH)*Math.sqrt(zoom));
     basis=rotate(basis,dx*speed,dy*speed);
     drag.x=e.clientX;drag.y=e.clientY;
@@ -1279,14 +1375,19 @@ void main(){
       const info=gl.getExtension('WEBGL_debug_renderer_info');
       if(info && /swiftshader|llvmpipe|software rasterizer|basic render driver/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)))
         economy=true;
-      const mesh=await window.menDGeometry();
+      const fullMesh=window.menDGeometry();
+      // Start the low-priority triangle download while the full ribbon loads.
+      const motion=economy?null:window.menDGeometry('motion').catch(error=>{
+        console.warn('MenD · full ribbon mesh in motion',error);return null;
+      });
+      const mesh=await fullMesh;
       if(gl.isContextLost())return fallback();
       setup(mesh);available=true;
       cssW=canvas.clientWidth;cssH=canvas.clientHeight;
       if(!changed)basis=initial();
       canvas.tabIndex=0;
       resize();stage.classList.add('ready');view.control.hidden=false;sync();
-      loadMotion(ribbon);
+      loadMotion(ribbon,motion);
       loadSurface(ribbon);
     }catch(error){console.warn('MenD · static view',error);fallback()}
   }
