@@ -165,7 +165,7 @@ void main(){
 
   let gl, ribbon, quick, dots, hull, dust, aura, surface, sparks;
   let economy=false,light=false,slowFrames=0;
-  let limited=false,scaled=false,fastFrames=0;
+  let scaled=false;
   function program(vs,fs,shared,feedback){
     const p=gl.createProgram();
     for(const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
@@ -252,7 +252,7 @@ void main(){
     try{ribbon.resolve=view.smoothEdges(gl,program)}
     catch(error){console.warn('MenD · hardware antialiasing only',error)}
     quick=null;
-    limited=scaled=false;slowFrames=fastFrames=0;
+    scaled=false;slowFrames=0;
     if(economy)quick=program(vertex(true),fragment(true),ribbon.vao);
     hull=window.menDBounds;
     if(!hull || hull.length<3)throw Error('Missing frame');
@@ -272,11 +272,14 @@ void main(){
   // layout reads beyond scrollY, and never intercepts native page scrolling.
   const mix=(a,b,t)=>a+(b-a)*t;
   function smooth(a,b,y){
-    const t=clamp((y-a)/Math.max(1,b-a),0,1);
+    const span=b-a;
+    const t=clamp((y-a)/(span>0?span:1),0,1);
     return t*t*(3-2*t);
   }
   const detail=document.querySelector(".exhibit");
+  const viewport=detail.querySelector('.viewport');
   const route={};
+  let hiddenBackdrop=false;
   const camera={page:0,angle:0,tilt:0,roll:0,x:0,y:0,scale:1,mix:0};
   let movingPage=false,finishScroll=0;
   function space(active){
@@ -292,7 +295,7 @@ void main(){
     route.fold=frame.getBoundingClientRect().bottom+y;
     const plot=detail.getBoundingClientRect();
     route.detailIn=plot.top+y-top;
-    route.detailOut=plot.bottom+y-top;
+    route.detailOut=route.detailIn+viewport.offsetHeight;
     route.end=Math.max(1,document.documentElement.scrollHeight-innerHeight);
     route.mobile=innerWidth<=960;
     route.narrow=innerWidth<=800;
@@ -309,6 +312,14 @@ void main(){
     route.copy=list.left;
     route.target={width:a.width,height:a.height,cx:a.left+a.width*.5,
       cy:a.top+y-route.starts[2]+a.height*.5};
+    if(route.pinned){
+      // Pin at the final centre as soon as the inline model reaches it.
+      // The browser owns both the approach and the stationary part.
+      const stickStart=route.starts[1]+route.inspection-route.target.cy;
+      detail.style.setProperty('--dock-top',(route.target.cy-plot.width*.5)+'px');
+      detail.style.setProperty('--dock-distance',Math.max(0,route.starts[2]-stickStart)+'px');
+      detail.style.setProperty('--mid-dock',plot.width*.5+'px');
+    }
     // The contact heading marks the right edge of the art on short landscape
     // phones. In portrait the available space ends just above the heading.
     route.side=route.narrow&&contactTitle.left>innerWidth*.25?contactTitle.left:0;
@@ -375,12 +386,9 @@ void main(){
         // canvases use the same orientation, orthographic scale and screen centre.
         const raised=route.inspection;
         const landing=target.cy;
-        const held=mix(raised,landing,middle);
+        const held=Math.max(landing,raised+research-y);
         const magnification=mix(1,Math.min(1,target.height/route.span),middle);
         detail.style.setProperty('--mag-dock',magnification);
-        detail.style.setProperty('--mid-dock',route.span*.5+'px');
-        const travel=clamp(y-research,0,about-research)+held-raised;
-        detail.style.setProperty('--lift',travel+'px');
         const fade=smooth(about-44,about-1,y);
         sky=middle;
         detail.style.setProperty('--look-through',1-smooth(.5,1,fade));
@@ -409,7 +417,9 @@ void main(){
     const low=(mobile ? .59 : .98)-focus*(mobile ? .53 : .965);
     const strength=stopped ? .31 : mix(camera.ortho ? 0 : low,1.,clarity);
     scene.style.setProperty('--veil',(1-Math.max(sky,clarity)).toFixed(4));
-    scene.style.setProperty('--strength',mix(1,strength,shade).toFixed(4));
+    const opacity=mix(1,strength,shade).toFixed(4);
+    hiddenBackdrop=Number(opacity)===0;
+    scene.style.setProperty('--strength',opacity);
     scene.style.setProperty('--still',mix(1,.16,shade).toFixed(4));
     scene.style.setProperty('--fold',Math.max(0,route.fold-y)+'px');
     scene.classList.toggle('past',past);
@@ -422,11 +432,9 @@ void main(){
     const last=camera.page;
     locate();
     if(last===camera.page||!available||stopped)return;
-    if(economy){
-      movingPage=true;
-      clearTimeout(finishScroll);
-      finishScroll=setTimeout(()=>{movingPage=false;schedule()},160);
-    }
+    movingPage=true;
+    clearTimeout(finishScroll);
+    finishScroll=setTimeout(()=>{movingPage=false;schedule()},160);
     schedule();
   }
 
@@ -771,33 +779,28 @@ void main(){
   }
   function resolution(moving){
     light=moving&&economy;
-    scaled=moving&&limited&&!economy;
+    scaled=moving&&!economy;
     const w=cssW,h=cssH;
-    const budget=light?1500000:economy?3350000:scaled?Math.max(1650000,Math.min(2650000,w*h*1.32)):6050000;
+    const budget=light?1500000:economy?3350000:scaled?Math.max(1250000,Math.min(2400000,w*h*1.18)):6050000;
     const dpr=Math.min(Math.max(devicePixelRatio || 1,cssW<860?2.65:2),3,4096/w,3096/h,Math.sqrt(budget/(w*h)));
     const nx=Math.round(w*dpr),ny=Math.round(h*dpr);
     if(canvas.width!==nx || canvas.height!==ny){canvas.width=nx;canvas.height=ny}
     gl.viewport(0,0,nx,ny);
   }
-  // If a busy GPU misses several consecutive refreshes, keep the same
-  // refraction and edge passes. Reduce the moving buffer first, then restore
-  // native detail at rest. A single delayed frame never changes quality.
+  // Keep the full material while moving. Use the cheaper shader only if the
+  // reduced buffer still misses several frames in a row on a slow GPU.
   function motionQuality(moving,ms){
     if(!economy&&moving&&!view.choosing&&view.progress<3&&ms>0&&ms<400){
-      slowFrames=ms>(scaled?68:28)?slowFrames+1:Math.max(0,slowFrames-1);
-      fastFrames=scaled&&ms<21?fastFrames+1:0;
-      if(!limited&&slowFrames>=8){
-        limited=true;slowFrames=0;
-      }else if(scaled&&fastFrames>180){
-        limited=false;fastFrames=0;
-      }else if(scaled&&slowFrames>=8&&quick!==false){
+      slowFrames=ms>68?slowFrames+1:0;
+      if(slowFrames>=8&&quick!==false){
         try{quick=program(vertex(true),fragment(true),ribbon.vao);economy=true}
         catch{quick=false}
       }
-    }else if(!moving)slowFrames=fastFrames=0;
-    if(light!==(moving&&economy)||scaled!==(moving&&limited&&!economy))resolution(moving);
+    }else slowFrames=0;
+    if(light!==(moving&&economy)||scaled!==(moving&&!economy))resolution(moving);
   }
   function draw(seconds=0){
+    if(hiddenBackdrop&&!full.open)return;
     const lean=!camera.ortho&&route.narrow&&!full.open?smooth(2.,3.,view.progress):0;
     const pose=rotate(basis,offsetX+lean*view.sway[0],offsetY+lean*view.sway[1]);
     paint(camera.angle===0?pose:rotate(pose,camera.angle,camera.tilt,camera.roll),seconds);
@@ -864,7 +867,7 @@ void main(){
     const wake=!stopped&&!cloud.paused&&!full.open&&!!sparks&&
       view.progress>3.58&&(!!cloud.tip||waves.length>0||cloud.tail>0);
     const moving=active || orbiting || wake || lamp.moving || movingPage || Boolean(drag || pinchStart);
-    motionQuality(moving,elapsedMs);
+    if(!hiddenBackdrop||full.open)motionQuality(moving,elapsedMs);
     draw(wake?seconds:0);
     if(active || orbiting || wake || lamp.moving)schedule();
     else stamp=0;
@@ -947,8 +950,8 @@ void main(){
     resize();sync();
     returnFocus?.focus({preventScroll:true});
   });
-  canvas.addEventListener('wheel',e=>{
-    if(!full.open || e.ctrlKey)return;
+  full.addEventListener('wheel',e=>{
+    if(e.target!==canvas || e.ctrlKey)return;
     e.preventDefault();
     if(e.deltaY)magnify(-Math.sign(e.deltaY)*Math.min(.25,Math.abs(e.deltaY)*.004));
   },{passive:false});

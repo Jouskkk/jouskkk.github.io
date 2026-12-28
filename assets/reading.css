@@ -361,7 +361,11 @@ footer .top{color:var(--ice)}
 
 /* Wide screens have room to keep one model in sight from Research to Contact. */
 .journey.carry #research{z-index:2}
-.journey.carry .exhibit .viewport{transform-origin:50% var(--mid-dock,50%);transform:translateY(var(--lift,0)) scale(var(--mag-dock,1));opacity:var(--look-through,1)}
+/* The spacer gives the sticky viewer room to travel. Its negative margin
+   preserves the original height of the research section and the timeline. */
+.journey.carry .exhibit{pointer-events:none;margin-bottom:calc(0px - var(--dock-distance,0px))}
+.journey.carry .exhibit::after{content:"";display:block;height:var(--dock-distance,0px)}
+.journey.carry .exhibit .viewport{pointer-events:auto;position:sticky;top:var(--dock-top);transform-origin:50% var(--mid-dock,50%);transform:scale(var(--mag-dock,1));opacity:var(--look-through,1)}
 .journey.carry .exhibit.docked .viewport{visibility:hidden;pointer-events:none}
 .journey.carry .exhibit.docked :is(.model,.drag-note){visibility:hidden}
 .journey.carry #about{
