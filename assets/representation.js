@@ -71,11 +71,16 @@ window.menDView=(()=>{
     if(paint)window.dispatchEvent(new Event('mend-color'));
   }
   function saveClarity(){
-    try{localStorage.setItem('mend-clarity',slider.value)}catch{}
+    try{
+      // Restoring the default should follow future lighting adjustments.
+      if(slider.value===slider.defaultValue)localStorage.removeItem('mend-clarity');
+      else localStorage.setItem('mend-clarity',slider.value+'%');
+    }catch{}
   }
   try{
     const z=localStorage.getItem('mend-clarity');
-    if(z!==null&&/^([0-9]{1,2}|100)$/.test(z))slider.value=z;
+    // v21 also saved 70 on reset. A newly chosen 70% is an explicit value.
+    if(z && z!=='70' && /^([0-9]{1,2}|100)%?$/.test(z))slider.value=parseInt(z,10);
   }catch{}
   updateClarity(false);
   slider.addEventListener('input',()=>updateClarity());
@@ -105,18 +110,56 @@ window.menDView=(()=>{
   vec3 silk(float t){
     return mix(tones[1],tones[2],smoothstep(.05,.93,t));
   }`;
+  const studio=`
+  const float modelScale=.083;
+  const vec3 keyLight=vec3(-4.82,5.41,3.);
+  const vec3 topLight=vec3(3.09,3.59,-3.82);
+  const vec3 lowLight=vec3(-3.17,-2.72,-3.1);
+  const vec3 sideLight=vec3(5.7,-1.6,1.33);`;
   // Light is evaluated in view space, while the cloudy inclusions are
   // attached to the mesh, so only the reflections move under the lamp.
   const mineral=`
+  ${studio}
   float lobe(vec3 r,vec3 center,float power){
     float d=max(0.,dot(r,normalize(center)));
     return pow(d,power);
   }
-  float boxLight(vec3 r,vec3 axis,vec3 across,vec2 extent){
-    vec3 z=normalize(axis),x=normalize(cross(across,z)),y=cross(z,x);
-    vec2 d=abs(vec2(dot(r,x),dot(r,y)))/extent;
-    vec2 b=smoothstep(vec2(.54),vec2(1.08),d);
-    return max(0.,dot(r,z))*(1.-b.x)*(1.-b.y);
+  // The light sources remain fixed in camera space as the normals rotate.
+  // Project the reflected ray onto their plane in light-local coordinates.
+  // Keeping the cosine in both distances avoids a division near the horizon.
+  vec2 studioLight(vec3 r,vec3 p,vec3 center,vec3 along,vec2 size,float blur){
+    vec3 z=normalize(center),x=normalize(cross(along,z)),y=cross(z,x);
+    float c=max(0.,dot(r,z));
+    vec3 delta=center-p;
+    float range=dot(delta,z);
+    vec3 slope=range*r-c*delta;
+    vec2 q=vec2(dot(slope,x),dot(slope,y));
+    vec2 halfSize=c*size;
+    // Convolve the softbox edges with a rough specular lobe. Integrate across
+    // each pixel as well, so a small rotating curve doesn't sparkle in and out.
+    vec2 blur2=vec2(blur*blur*range*range);
+    #ifdef VERTEX_LIGHT
+      blur2+=vec2(.005*range*range);
+    #else
+      vec2 dx=dFdx(q),dy=dFdy(q);
+      blur2+=min(vec2(6.),.18*(dx*dx+dy*dy));
+    #endif
+    vec2 a=q+halfSize,b=q-halfSize;
+    vec2 stripe=.5*(a*inversesqrt(a*a+blur2)-b*inversesqrt(b*b+blur2));
+    float disk=halfSize.y*halfSize.y;
+    float soft=disk/(.0001+disk+dot(q,q)+.5*(blur2.x+blur2.y));
+    return vec2(soft*soft,stripe.x*stripe.y);
+  }
+  void reflections(vec3 r,vec3 offset,out vec4 soft,out vec4 sheen){
+    // A pearl-white key, two cool rims and a long side card. Wide lobes model the
+    // underlying stone and narrow reflections move on the polished surface.
+    float blur=mix(.172,.041,clarity);
+    vec2 a=studioLight(r,offset,keyLight,vec3(.44,.86,.1),vec2(.429,3.22),blur);
+    vec2 b=studioLight(r,offset,topLight,vec3(-.62,.85,-.28),vec2(.285,3.32),blur);
+    vec2 c=studioLight(r,offset,lowLight,vec3(-.85,.55,.32),vec2(.27,2.12),blur*1.14);
+    vec2 d=studioLight(r,offset,sideLight,vec3(.34,.79,.71),vec2(.189,3.49),blur);
+    soft=vec4(a.x,b.x,c.x,d.x);
+    sheen=vec4(a.y,b.y,c.y,d.y);
   }
   float stone(vec3 p){
     vec3 i=floor(p),f=fract(p);
@@ -145,15 +188,12 @@ window.menDView=(()=>{
     float depth=smoothstep(-28.,28.,pos.z);
     float cloud=banding(local);
 
-    float ridge=boxLight(r,vec3(.40,.79,-.69),vec3(.91,-.36,.15),vec2(.044,.69));
-    float glisten=boxLight(r,vec3(-.79,-.44,-.46),vec3(-.29,.97,.25),vec2(.075,.6));
-    float line=boxLight(r,key,vec3(.38,.92,.42),vec2(.109,.49));
-    float strip=boxLight(r,vec3(.81,.6,-.14),vec3(-.22,.93,.46),vec2(.083,.58));
+    vec4 wash,streak;
+    reflections(r,modelScale*pos,wash,streak);
     float sky=lobe(r,vec3(.04,1.,-.38),6.);
     float soft=lobe(r,key,7.);
     float floorLight=lobe(r,vec3(-.33,-.81,.18),4.);
     float window=lobe(r,vec3(-.9,.37,-.45),23.);
-    float polish=lobe(r,key,96.);
     float grazing=lobe(r,vec3(.64,-.48,-.72),12.);
     float openness=smoothstep(.13,.90,ao);
     float path=glass.w;
@@ -188,24 +228,23 @@ window.menDView=(()=>{
     float roll=.25*soft+.14*sky+.11*floorLight+.12*grazing;
     float glint=(.26+.66*openness)*roll+.33*fr;
     body=mix(body,white,clamp(glint,0.,.67));
-    float highlight=1.05*line+.69*strip+.62*polish+.32*window+.79*ridge+.55*glisten;
+    float highlight=dot(streak,vec4(2.67,1.86,1.18,1.61))+.32*window+.23*wash.x;
     float clearcoat=(.48+.52*openness)*(.50+.59*depth)*(.56+.43*clarity);
-    return mix(body,white,clamp(highlight*clearcoat+.045*soft+.07*fr,0.,1.));
+    return mix(body,white,1.-exp(-highlight*clearcoat-.045*soft-.07*fr));
   }
   // A view-dependent approximation of the white jade Cycles reference.
   // Normals and light directions are in camera coordinates. The AO and
   // material coordinates stay on the molecule when it turns.
-  vec3 whiteJade(vec3 normal,vec3 pos,vec3 v,vec2 lamp,float ao,vec4 glass){
+  vec3 whiteJade(vec3 normal,vec3 pos,vec3 v,float ao,vec4 glass){
     vec3 n=normalize(normal);
     if(dot(n,v)<0.)n=-n;
     float f=clamp(dot(n,v),0.,1.),edge=1.-f;
     float cream=smoothstep(.12,.89,f);
     float depth=smoothstep(-27.,28.,pos.z);
     vec3 r=reflect(-v,n);
-    vec3 offset=pos*.083-vec3(.94*lamp,0.);
-    vec3 key=normalize(vec3(-4.82,5.41,3.)-offset);
-    vec3 upper=normalize(vec3(3.09,3.59,-3.82)-offset);
-    vec3 lower=normalize(vec3(-3.17,-2.72,-3.1)-offset);
+    vec3 offset=pos*modelScale;
+    vec3 key=normalize(keyLight-offset);
+    vec3 upper=normalize(topLight-offset);
     vec3 fill=normalize(vec3(2.03,-1.9,4.30)-offset);
     // Broad ivory faces, with celadon along curved grazing angles.
     vec3 wax=vec3(.2587,.5422,.4605)+vec3(.2165,.1032,.1498)*f
@@ -232,35 +271,40 @@ window.menDView=(()=>{
     float back=clamp(.54+.46*dot(-n,key),0.,1.);
     float rim=exp(-29.*(f-.35)*(f-.35));
     wax+=vec3(.05,.096,.086)*through*back*clarity;
-    wax+=vec3(.028,.031,.020)*cream;
+    wax+=vec3(.039,.044,.036)*cream;
     wax-=vec3(.093,.067,.072)*(1.-depth)*(.75+.25*edge);
     wax-=vec3(.075,.052,.055)*(1.-ao)*(.7+.5*edge);
     wax+=vec3(.018,.042,.036)*rim*through;
     wax+=vec3(.105,.132,.126)*clarity*thin*pow(edge,4.);
     wax+=vec3(.034,.032,.031)*pow(max(.0,dot(n,fill)),3.);
-    // Softbox reflections. The broad highlight moves with the eye and
-    // the hairline highlight widens as the light reaches a fold.
-    float lit=clamp(.26+.79*ao,0.,1.);
-    vec3 reflections=vec3(.24,.21,.23)*lobe(r,upper,19.);
-    reflections+=vec3(.106,.094,.103)*lobe(r,lower,17.);
-    reflections+=lit*vec3(1.,.97,.92)*(.086*lobe(r,key,16.)+.033*lobe(r,key,79.));
-    reflections+=lit*vec3(.053,.068,.067)*lobe(r,fill,34.);
-    float window=pow(max(dot(r,normalize(vec3(.76,-.41,-.53))),0.),19.);
-    float strip=boxLight(r,upper,vec3(.62,-.85,.28),vec2(.123,.58));
-    float soft=boxLight(r,key,vec3(.44,.86,.1),vec2(.142,.48));
-    reflections+=vec3(.21,.22,.22)*lit*clarity*(.7*strip+.47*soft+.38*window);
-    reflections+=vec3(.036,.044,.039)*rim*(.26+.82*ao);
-    // Gentle highlight shoulder, so the illuminated face keeps its tint.
-    vec3 lucent=wax+reflections*(.71+.48*clarity);
+    vec4 soft,sheen;
+    reflections(r,offset,soft,sheen);
+    float lit=.27+.73*ao;
+    float fresnel=.029+.971*edge*edge*edge*edge*edge;
+    float reach=lit*(.56+.53*depth);
+    vec3 warm=vec3(1.,.977,.932),cool=vec3(.83,1.,.982);
+    vec3 scattered=warm*(.072*soft.x)+cool*dot(soft.yzw,vec3(.148,.079,.042));
+    scattered+=vec3(.049,.063,.061)*lobe(r,fill,24.);
+    wax+=scattered*(.49+.56*lit)+vec3(.035,.061,.048)*rim*lit;
+    // Soft light caught just under a curved edge, strongest along a thin path.
+    float wrap=clamp(.34-.66*dot(n,upper),0.,1.);
+    wax+=thin*clarity*vec3(.079,.125,.10)*(wrap*rim+.67*back*edge*edge);
+    // Keep the surrounding celadon visible even on nearly white lit faces.
+    wax-=vec3(.031,.019,.021)*(.45+.55*clarity)*(.42+.58*f);
+    vec3 lucent=wax;
     float Y=dot(lucent,vec3(.213,.715,.072));
-    lucent=mix(lucent,vec3(Y),(.07+.23*cream)*(.69+.31*depth));
+    lucent=mix(lucent,vec3(Y),(.05+.15*cream)*(.69+.31*depth));
     lucent+=vec3(.018,-.007,.002)*cream;
     lucent+=vec3(.055,.063,.062)*(ao-.63);
-    vec3 peak=max(lucent-.818,0.);
-    return max(vec3(0.),lucent-peak+peak/(1.+peak*3.72));
+    vec3 peak=max(lucent-.81,0.);
+    lucent=max(vec3(0.),lucent-peak+peak/(1.+peak*4.3));
+    float gloss=dot(sheen,vec4(2.94,2.63,1.29,2.04))+dot(soft,vec4(.36,.27,.11,.09));
+    gloss*=reach*(.52+.64*clarity)*(.96+2.45*fresnel);
+    vec3 pearl=mix(vec3(.972,1.,.993),vec3(1.,.996,.967),sheen.x);
+    return mix(lucent,pearl,1.-exp(-gloss));
   }
   vec3 mineralLight(vec3 N,vec3 local,vec3 pos,vec3 v,vec2 lamp,float ao,vec4 glass){
-    if(porcelain>.5)return whiteJade(N,pos,v,lamp,ao,glass);
+    if(porcelain>.5)return whiteJade(N,pos,v,ao,glass);
     return coloredJade(N,local,pos,v,lamp,ao,glass);
   }`;
   // For the ribbon, resolve the first exit surface and the next ribbon
@@ -277,6 +321,7 @@ window.menDView=(()=>{
   centroid in vec3 position;
   uniform highp sampler2D exitMap;
   ${color}
+  ${studio}
   out vec4 frag;
   void main(){
     if(phase>.034)discard;
@@ -289,9 +334,16 @@ window.menDView=(()=>{
     body=mix(body,tones[3],wrap*wrap*.45);
     body*=.53+.47*occlusion;
     if(porcelain>.5){
-      float face=clamp(dot(n,normalize(vec3(-position.xy,225.-position.z))),0.,1.);
-      vec3 milk=mix(vec3(.17,.44,.4),vec3(.9,.96,.89),.15+.39*wrap+.11*range+.34*face);
-      body=milk*(.58+.42*occlusion);
+      // The layer seen through the front ribbon has its own moving, diffuse
+      // reflection. It is filtered once more by the thickness of that ribbon.
+      vec3 eye=normalize(vec3(-position.xy,225.-position.z));
+      float face=clamp(dot(n,eye),0.,1.);
+      vec3 r=reflect(-eye,n),p=modelScale*position;
+      vec3 key=normalize(keyLight-p);
+      vec3 top=normalize(topLight-p);
+      float shine=.42*pow(max(dot(r,key),0.),23.)+.26*pow(max(dot(r,top),0.),15.);
+      vec3 milk=mix(vec3(.16,.46,.405),vec3(.92,.975,.915),.15+.39*wrap+.11*range+.34*face);
+      body=mix(milk*(.59+.41*occlusion),vec3(.98,1.,.965),shine*(.27+.73*occlusion));
     }
     frag=vec4(body,1.);
   }`;
@@ -327,7 +379,7 @@ window.menDView=(()=>{
     // Integrate the background over a cone. Its footprint scales with
     // thickness and the projected strand width, not the device pixel ratio.
     float pixels=film.z*float(textureSize(beneath,0).x);
-    float cone=max(1.,pixels*(.115+.245*min(path,1.7))*mix(1.64,.46,clarity));
+    float cone=max(1.,pixels*(.115+.245*min(path,1.7))*mix(1.64,.46+.215*porcelain,clarity));
     float lod=max(0.,log2(cone)-1.13);
     vec2 span=.56*cone/vec2(textureSize(beneath,0));
     vec2 a=span*vec2(.93,.36),b=span*vec2(-.36,.93);
@@ -497,11 +549,15 @@ window.menDView=(()=>{
   const atomVertex=detail=>`#version 300 es
   precision highp float;
   layout(location=0) in vec4 atom;
+  ${studio}
   ${detail?turns+'uniform vec2 scale;':'uniform mat3 basis; uniform vec2 fit; uniform vec2 centre;'}
   uniform float pixelScale;
   ${field}
   flat out float kind;
   flat out float lightness;
+  flat out vec3 keyHalf;
+  flat out vec3 sideHalf;
+  flat out float focus;
   out vec3 position;
   out float radius;
   out float growth;
@@ -519,6 +575,11 @@ window.menDView=(()=>{
     radius=(kind<.5?.96:(kind<1.5?.88:(kind<2.5?.86:1.07)))*growth*blending;
     float w=${detail?'1.':'1.-v.z/225.'};
     gl_PointSize=max(1.,2.*pixelScale*radius/w);
+    vec3 eye=${detail?'vec3(0.,0.,1.)':'normalize(vec3(-v.xy,225.-v.z))'};
+    keyHalf=normalize(eye+normalize(keyLight-modelScale*v));
+    sideHalf=normalize(eye+normalize(sideLight-modelScale*v));
+    // Small projected atoms need wider, less intense glints.
+    focus=smoothstep(3.,35.,gl_PointSize);
     gl_Position=vec4(${detail?'v.xy*scale':'v.xy*fit-centre*w'},-v.z/80.,w);
     if(radius<.012)gl_Position=vec4(0.,0.,2.,1.);
   }`;
@@ -530,6 +591,9 @@ window.menDView=(()=>{
   in float boundary;
   flat in float kind;
   flat in float lightness;
+  flat in vec3 keyHalf;
+  flat in vec3 sideHalf;
+  flat in float focus;
   ${detail?'const vec2 lens=vec2(0.);':'uniform vec2 lens;'}
   ${color}
   out vec4 frag;
@@ -542,7 +606,8 @@ window.menDView=(()=>{
     vec3 n=vec3(st,z);
     vec3 key=normalize(vec3(-.68+.36*lens.x,.94+.24*lens.y,.92));
     float soft=clamp(.34+.66*dot(n,key),0.,1.);
-    float gloss=pow(max(0.,dot(n,normalize(key+vec3(0.,0.,1.)))),30.);
+    float gloss=pow(max(0.,dot(n,keyHalf)),mix(12.,43.,focus));
+    float side=pow(max(0.,dot(n,sideHalf)),mix(11.,52.,focus));
     float along=smoothstep(-31.,28.,position.x-position.y*.37);
     float depth=smoothstep(-25.,29.,position.z);
     float edge=pow(1.-z,2.);
@@ -556,7 +621,9 @@ window.menDView=(()=>{
     float subsurface=pow(max(0.,dot(n,vec3(.53,-.56,.39))),3.);
     vec3 light=pigment*(.31+.65*soft+(.06+.2*clarity)*subsurface)+.11*tint;
     light*=depthFill*(.36+.60*lightness);
-    light=mix(light,tones[5],(.30+.25*clarity)*gloss+.26*pow(gloss,4.)+.12*strip+.095*fill+(.042+.125*clarity)*edge);
+    float reflection=(.37+.26*clarity)*gloss+.29*pow(gloss,4.)+.39*side;
+    float pearl=(.042+.125*clarity)*edge+.095*strip+.078*fill;
+    light=mix(light,tones[5],min(1.,pearl+reflection*(.54+.46*focus)));
     light=mix(light,tones[5],.17*daylight*(1.-depth));
     light=mix(light,tint,clarity*lightness*(.055+.125*edge));
     float d=position.z+z*radius;

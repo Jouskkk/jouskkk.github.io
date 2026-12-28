@@ -96,6 +96,13 @@
 [data-theme=light] :is(.gesture,.gesture .ic,.specimen i,.elements,.esp-scale,.esp-chip){color:var(--secondary)}
 [data-theme=light] .macro :is(.esp-chip,.elements){background:#fffffff2;border:1px solid var(--rule);border-radius:8px}
 [data-theme=light] .elements span::before{box-shadow:inset 0 0 0 1px #002c2230}
+/* Keep the WebGL surface opaque while its camera changes framing. */
+#stage-full::backdrop{background:transparent}
+#stage-full[open]{animation:none}
+@media(prefers-reduced-motion:no-preference){
+ #stage-full[open] :is(.specimen,.representations,.stage-actions,.gesture){animation:reveal-controls .28s ease-out}
+ @keyframes reveal-controls{from{opacity:0}to{opacity:1}}
+}
 [data-theme=light] #stage-full,[data-theme=light] #stage-full .macro{background:white}
 [data-theme=light] #stage-full .macro::after{
  background:linear-gradient(white,#ffffffb0 calc(var(--inset) + 12px),transparent calc(var(--inset) + 75px)),
@@ -181,7 +188,7 @@
 .finishes .restore-sheen svg{visibility:visible;width:13px;height:13px;stroke-linecap:round;stroke-linejoin:round}
 #clarity{appearance:none;-webkit-appearance:none;box-sizing:border-box;cursor:pointer;touch-action:pan-y;
  color:var(--ice);accent-color:var(--ice);--rail-color:color-mix(in srgb,currentColor 24%,transparent);
- background:linear-gradient(90deg,currentColor var(--clear,70%),var(--rail-color) 0) center / 100% 3px no-repeat;
+ background:linear-gradient(90deg,currentColor var(--clear,90%),var(--rail-color) 0) center / 100% 3px no-repeat;
  width:100%;height:34px;margin:0;display:block;border:0;border-radius:4px
 }
 #clarity::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;background:currentColor;width:16px;height:16px;border:2px solid var(--night);box-shadow:0 0 0 1px currentColor;border-radius:50%}

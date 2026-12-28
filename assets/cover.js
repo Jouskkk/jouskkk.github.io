@@ -52,6 +52,7 @@
   // vertex lighting only in motion, then resolve the final image at full quality.
   const lightModel=fast=>`
 uniform vec2 lens;
+${fast?'#define VERTEX_LIGHT':''}
 ${view.mineral}
 ${fast?'':view.refraction(true)}
 vec3 illuminate(vec3 N,vec3 surface,vec3 position,float occlusion){
@@ -462,7 +463,8 @@ void main(){
     const usableW=compact ? w*.94 : w*.875;
     let s=zoom*Math.min(usableW/(x1-x0+4.6),usableH/(y1-y0+4.6),Math.min(usableH,usableW)/47);
     let dx=0,dy=0;
-    if(!full.open){
+    if(framing<1){
+      const overview=s;
       // Fixed focal length at each viewport size. The silhouette may extend beyond the frame.
       const vertical=portrait.matches;
       const distance=vertical?Math.min(w*1.91/86,headroom*h*1.98/64):Math.min(.95*w/86,h*1.25/64);
@@ -504,6 +506,13 @@ void main(){
             dy=mix(dy,1-2*route.finishY/cssH+s*(y0+y1)/h,camera.landing);
           }
         }
+      }
+      // Ease the same camera between the cover and the full-chain view.
+      // Recompute the fit when the protein turns or the viewport changes.
+      if(framing>0){
+        const t=framing*framing*(3-2*framing);
+        s=mix(s,overview,t);
+        dx*=1-t;dy*=1-t;
       }
     }
     const amount=Math.min(view.progress,surface?(sparks?4:3):1);
@@ -682,7 +691,7 @@ void main(){
   }
 
   let available=false,starting=false,job=0,stamp=0,cssH=1,cssW=1;
-  let exhibit=0,desiredExhibit=0;
+  let exhibit=0,desiredExhibit=0,framing=0;
   let headroom=.45,lampX=0,lampY=0;
   let driftX=0,driftY=0;
   let stopped=reduceMotion,drag=null,moved=false,tracked=false,changed=false;
@@ -744,6 +753,7 @@ void main(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w || !h)return;
     cssW=w;cssH=h;measure();
+    if(reduceMotion||stopped||camera.page>0)framing=Number(full.open);
     if(!full.open){
       headroom=clamp(intro.offsetTop/h,.22,.75);
       const edge=intro.offsetLeft+intro.offsetWidth;
@@ -798,7 +808,7 @@ void main(){
     const orbiting=!!sparks&&!stopped&&!cloud.paused&&!full.open&&view.progress>3.9;
     if(orbiting && cloud.live && !cloud.tip && !cloud.tail && !waves.length && view.progress===4 &&
        !movingPage && dt<(economy?40:30)) {schedule();return}
-    if(stamp&&idleMove&&dt<30&&look===sweep&&zoom===zoomGoal){schedule();return}
+    if(stamp&&idleMove&&dt<(economy?30:15)&&look===sweep&&zoom===zoomGoal){schedule();return}
     stamp=now;
     // Hover on the cover takes control of the model. Contact has its own orbit.
     if(idleMove){
@@ -826,7 +836,11 @@ void main(){
     if(exhibit!==desiredExhibit){
       exhibit=clamp(exhibit+(desiredExhibit?dt/570:-dt/675),0,1);
     }
-    const active=exhibit!==desiredExhibit||(!stopped&&!full.open&&(view.sway[0]!==driftX||view.sway[1]!==driftY)) || idleMove || (!stopped&&!drag&&(lampX!==goalX||lampY!==goalY)) || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep;
+    const target=Number(full.open);
+    if(framing!==target){
+      framing=reduceMotion||stopped||camera.page>0 ? target : clamp(framing+(target?dt/480:-dt/540),0,1);
+    }
+    const active=framing!==target||exhibit!==desiredExhibit||(!stopped&&!full.open&&(view.sway[0]!==driftX||view.sway[1]!==driftY)) || idleMove || (!stopped&&!drag&&(lampX!==goalX||lampY!==goalY)) || offsetX!==goalX || offsetY!==goalY || zoom!==zoomGoal || look!==sweep;
     const seconds=dt*.001;
     if(orbiting && cloud.live){
       const gain=smooth(0,1,(view.progress-3.9)*10);
@@ -901,6 +915,7 @@ void main(){
     tracked=true;goalX=offsetX;goalY=offsetY;
     full.append(stage);
     full.showModal();
+    if(!reduceMotion&&!stopped&&camera.page===0)hero.classList.add('inspecting');
     document.documentElement.classList.add('modal-open');
     canvas.focus({preventScroll:true});
     resize();sync();
@@ -910,7 +925,10 @@ void main(){
     fingers.clear();pinchStart=null;stage.classList.remove('held');
     frame.append(stage);
     document.documentElement.classList.remove('modal-open');
-    zoom=zoomGoal=1;tracked=false;drag=null;originX=originY=0;
+    hero.classList.remove('inspecting');
+    freeze();elapsed=originX=originY=0;drag=null;
+    zoomGoal=1;
+    if(stopped||reduceMotion)zoom=1;
     resize();sync();
     returnFocus?.focus({preventScroll:true});
   });
@@ -1025,7 +1043,8 @@ void main(){
   let pinchStart=null;
   const hero=intro.closest('.hero');
   function showStructure(active){
-    const focus=active && !full.open && camera.page<cssH*.23;
+    if(full.open)return;
+    const focus=active && camera.page<cssH*.23;
     desiredExhibit=focus && !reduceMotion?1:0;
     hero.classList.toggle('inspecting',focus);
   }
