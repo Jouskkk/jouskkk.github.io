@@ -65,7 +65,20 @@
 .case-jumps a:hover {text-decoration:underline;text-underline-offset:4px}
 .casebook :is(article,.structure-studies,.study-library)[id] {scroll-margin-top:calc(var(--head) + 16px)}
 .structure-studies {margin-bottom:clamp(45px,5vw,90px)}
-.structure-studies>.gallery-heading {font:540 clamp(19px,1.45vw,27px)/1.4 var(--sans);margin-bottom:16px;letter-spacing:-.02em}
+:is(.sequence-studies,.structure-studies)>.gallery-heading {font:540 clamp(19px,1.45vw,27px)/1.4 var(--sans);margin-bottom:16px;letter-spacing:-.02em}
+/* Keep original figures legible at their natural proportions in both editions. */
+.sequence-studies {scroll-margin-top:calc(var(--head) + 16px);margin-bottom:clamp(44px,5vw,90px)}
+.sequence-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(32px,3.5vw,62px) clamp(22px,4vw,68px)}
+.sequence-grid .plate-thumb {aspect-ratio:1.6}
+.sequence-grid .plate-thumb img {padding:clamp(9px,1vw,18px)}
+.sequence-grid .plate-expand {top:8px;bottom:auto}
+.sequence-grid .project-kind {margin:15px 0 7px}
+.sequence-grid h4 {color:var(--lead);font-weight:510;font-size:clamp(22px,1.72vw,34px);letter-spacing:-.035em;line-height:1.32;text-wrap:balance}
+.sequence-grid .project-link {margin-top:4px}
+@media (max-width:800px) {
+ .sequence-grid {grid-template-columns:minmax(0,1fr)}
+ .sequence-grid .plate-thumb {aspect-ratio:1.45}
+}
 .structure-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,2.3vw,40px)}
 .structure-grid .plate-thumb {aspect-ratio:1.32;border-radius:8px}
 .structure-grid .plate-thumb img {padding:clamp(7px,.8vw,14px)}
