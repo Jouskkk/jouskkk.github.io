@@ -38,7 +38,7 @@
 <link rel="stylesheet" href="assets/hero.css?v=20" media="screen">
 <link rel="stylesheet" href="assets/reading.css?v=25" media="screen">
 <link rel="stylesheet" href="assets/daylight.css?v=23" media="screen">
-<link rel="stylesheet" href="assets/casebook.css?v=27">
+<link rel="stylesheet" href="assets/casebook.css?v=28">
 <style>html[lang=zh-CN] .translated{display:none}</style>
 <style media="print">.charge-frame,.cloud-control,.wave-cue,.wave-aim{display:none!important}</style>
 <script data-alt="[[0,&quot;{\&quot;@context\&quot;: \&quot;https://schema.org\&quot;, \&quot;@type\&quot;: \&quot;ProfilePage\&quot;, \&quot;url\&quot;: \&quot;https://jouskkk.github.io/\&quot;, \&quot;inLanguage\&quot;: \&quot;zh-CN\&quot;, \&quot;mainEntity\&quot;: {\&quot;@type\&quot;: \&quot;Person\&quot;, \&quot;name\&quot;: \&quot;Siqi Liu\&quot;, \&quot;givenName\&quot;: \&quot;Siqi\&quot;, \&quot;familyName\&quot;: \&quot;Liu\&quot;, \&quot;jobTitle\&quot;: \&quot;PhD student\&quot;, \&quot;url\&quot;: \&quot;https://jouskkk.github.io/\&quot;, \&quot;sameAs\&quot;: [\&quot;https://github.com/Jouskkk\&quot;], \&quot;affiliation\&quot;: {\&quot;@type\&quot;: \&quot;CollegeOrUniversity\&quot;, \&quot;name\&quot;: \&quot;Shanghai Jiao Tong University\&quot;}, \&quot;alumniOf\&quot;: [{\&quot;@type\&quot;: \&quot;CollegeOrUniversity\&quot;, \&quot;name\&quot;: \&quot;Jiangnan University\&quot;}, {\&quot;@type\&quot;: \&quot;CollegeOrUniversity\&quot;, \&quot;name\&quot;: \&quot;Qilu University of Technology\&quot;}], \&quot;knowsAbout\&quot;: [\&quot;Enzyme engineering\&quot;, \&quot;Computational structural biology\&quot;, \&quot;Synthetic biology\&quot;]}}&quot;]]" type="application/ld+json">{"@context": "https://schema.org", "@type": "ProfilePage", "url": "https://jouskkk.github.io/en.html", "inLanguage": "en", "mainEntity": {"@type": "Person", "name": "Siqi Liu", "givenName": "Siqi", "familyName": "Liu", "jobTitle": "PhD student", "url": "https://jouskkk.github.io/", "sameAs": ["https://github.com/Jouskkk"], "affiliation": {"@type": "CollegeOrUniversity", "name": "Shanghai Jiao Tong University"}, "alumniOf": [{"@type": "CollegeOrUniversity", "name": "Jiangnan University"}, {"@type": "CollegeOrUniversity", "name": "Qilu University of Technology"}], "knowsAbout": ["Enzyme engineering", "Computational structural biology", "Synthetic biology"]}}</script>
@@ -48,7 +48,7 @@
 <script defer src="assets/representation.js?v=26"></script>
 <script defer src="assets/cover.js?v=26"></script>
 <script defer src="assets/structure.js?v=23"></script>
-<script defer src="assets/casebook.js?v=27"></script>
+<script defer src="assets/casebook.js?v=28"></script>
 </head>
 <body>
 <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0"><defs>
@@ -281,35 +281,186 @@
  </div>
 </section>
 <section id="casebook" class="section casebook" aria-labelledby="casebook-title">
-<div class="casebook-heading">
-<h2 id="casebook-title" data-alt="[[0,&quot;科研作品与案例&quot;]]">Research casebook</h2>
-<p class="project-prose" data-alt="[[0,&quot;从蛋白质结构的可信度，到培养基配方和发酵车间的设计。&quot;]]">From the reliability of a protein model to the design of a fermentation medium and a production floor.</p>
-</div>
-<article id="fold-assessment" class="project-lead">
-<figure class="project-plate molecular-plate"><a href="assets/casebook/alg17c.webp" class="plate-open plate-thumb" aria-label="Enlarge The fold of Alg17c" data-title="The fold of Alg17c" data-description="Chain A of the public structure 4NEI. Helices are teal and beta sheets are ochre." data-alt="[[&quot;aria-label&quot;,&quot;放大查看Alg17c 的折叠&quot;],[&quot;data-title&quot;,&quot;Alg17c 的折叠&quot;],[&quot;data-description&quot;,&quot;公开结构 4NEI 的 A 链。青绿色为 α 螺旋，赭色为 β 折叠。&quot;]]"><img src="assets/casebook/alg17c-small.webp" srcset="assets/casebook/alg17c-small.webp 680w, assets/casebook/alg17c.webp 1018w" sizes="(max-width:800px) 92vw, 44vw" width="680" height="421" loading="lazy" decoding="async" alt="Chain A of the public structure 4NEI. Helices are teal and beta sheets are ochre." data-alt="[[&quot;alt&quot;,&quot;公开结构 4NEI 的 A 链。青绿色为 α 螺旋，赭色为 β 折叠。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a><figcaption><span data-alt="[[0,&quot;Alg17c · PDB 4NEI · A 链&quot;]]">Alg17c · PDB 4NEI · chain A</span></figcaption></figure>
-<div class="project-text">
-<p class="project-kind" data-alt="[[0,&quot;计算合作 · 蛋白结构&quot;]]">Computational collaboration · Protein structure</p>
-<h3 data-alt="[[0,&quot;预测模型中，哪些区域值得信任？&quot;]]">Which parts of a predicted structure can we trust?</h3>
-<p class="project-prose" data-alt="[[0,&quot;在一次多糖裂解酶结构评估中，我先核对待分析序列，再将同一序列的多个预测模型叠合。整体折叠一致时，局部环区仍可能落在不同位置；结合逐残基置信度和预测对齐误差，可以把这些区域单独标出来。&quot;]]">In a polysaccharide lyase project, I checked each input sequence and superposed predictions for that same sequence. Models with a consistent overall fold could still place individual loops differently. Per-residue confidence and predicted aligned error helped identify those regions.</p>
-<p class="project-prose" data-alt="[[0,&quot;图中是这项工作用作参照的公开晶体结构 Alg17c。螺旋集中的一侧和伸展的 β 折叠构成两个可辨认的区域，可用来对照预测模型的结构域排布。&quot;]]">The figure shows Alg17c, a public crystal structure used as a reference in the project. Its helix-rich region and extended beta sheets provide landmarks for comparing domain organization.</p>
-<a href="https://www.rcsb.org/structure/4NEI" class="project-link" target="_blank" rel="noopener noreferrer" data-alt="[[0,&quot;查看实验结构与出处&quot;]]">Experimental structure and source</a>
-</div></article>
-<div class="case-notes">
-<details class="case-note"><summary data-alt="[[0,&quot;糖苷酶的水解与转糖苷化&quot;]]">Hydrolysis and transglycosylation</summary><p class="project-prose" data-alt="[[0,&quot;在另一项合作中，我分别比较了水解和转糖苷化模型的轨迹，把底物在口袋里的停留情况与反应相关原子间的距离放在一起看。部分轨迹更常采样到接近反应几何的姿态；要判断哪条反应更快，还需比较相应的酶活。&quot;]]">For a separate collaboration I compared trajectories for hydrolysis and transglycosylation, pairing substrate retention with distances between reacting atoms. Some trajectories sampled near-reactive poses more often. Comparing pathway rates would require activity measurements.</p></details>
-<details class="case-note"><summary data-alt="[[0,&quot;酶怎样贴近甲壳素晶面？&quot;]]">How does an enzyme approach a chitin surface?</summary><p class="project-prose" data-alt="[[0,&quot;我对照有、无甲壳素晶面的模拟，先检查跨周期边界的成像，再比较酶与晶面的接触及铜位点相对晶面的位置。这样可以区分整条蛋白的移动与界面上局部接触的变化。&quot;]]">I compared simulations with and without a chitin surface. After checking periodic imaging, I examined protein–surface contacts and the copper site’s position relative to the surface to distinguish movement of the whole protein from local changes at the interface.</p></details>
-</div>
-<div class="project-pair"><article id="medium-design">
-<figure class="project-plate paper-plate"><a href="assets/casebook/medium-response.webp" class="plate-open plate-thumb" aria-label="Enlarge Response surfaces and fermentation tests" data-title="Response surfaces and fermentation tests" data-description="Authors’ Figure 5. Medium response surfaces at left and shake-flask measurements for the control and five candidate formulations at right." data-alt="[[&quot;aria-label&quot;,&quot;放大查看响应面与发酵验证&quot;],[&quot;data-title&quot;,&quot;响应面与发酵验证&quot;],[&quot;data-description&quot;,&quot;论文作者原图 5。左侧为培养基响应面，右侧比较对照与五个候选配方的摇瓶发酵结果。&quot;]]"><img src="assets/casebook/medium-response-small.webp" srcset="assets/casebook/medium-response-small.webp 680w, assets/casebook/medium-response.webp 2150w" sizes="(max-width:800px) 92vw, 44vw" width="680" height="288" loading="lazy" decoding="async" alt="Authors’ Figure 5. Medium response surfaces at left and shake-flask measurements for the control and five candidate formulations at right." data-alt="[[&quot;alt&quot;,&quot;论文作者原图 5。左侧为培养基响应面，右侧比较对照与五个候选配方的摇瓶发酵结果。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a><figcaption><span data-alt="[[0,&quot;培养基优化 · 论文图 5&quot;]]">Medium optimization · Figure 5</span><a href="assets/casebook/medium-comparison.webp" class="plate-open plate-secondary" aria-label="Enlarge Comparing corn steep liquor powders" data-title="Comparing corn steep liquor powders" data-description="Authors’ Figure 3. Commercial corn steep liquor powders are compared at left and different replacement fractions at right." data-alt="[[&quot;aria-label&quot;,&quot;放大查看玉米浆干粉的比较&quot;],[&quot;data-title&quot;,&quot;玉米浆干粉的比较&quot;],[&quot;data-description&quot;,&quot;论文作者原图 3。左侧比较不同品牌的玉米浆干粉，右侧比较不同比例的替换条件。&quot;]]"><img src="assets/casebook/medium-comparison-small.webp" loading="lazy" decoding="async" width="56" height="34" alt=""><span data-alt="[[0,&quot;玉米浆干粉的比较&quot;]]">Comparing corn steep liquor powders</span><span aria-hidden="true"> ↗</span></a></figcaption></figure>
-<p class="project-kind" data-alt="[[0,&quot;第一作者研究 · 江南大学&quot;]]">First-author research · Jiangnan University</p>
-<h3 data-alt="[[0,&quot;用无机培养基替代玉米浆干粉&quot;]]">Replacing corn steep liquor in GlcNAc fermentation</h3>
-<p class="project-prose" data-alt="[[0,&quot;玉米浆干粉的来源会影响发酵结果。我们比较了七个品牌，再用响应面筛选替代配方，并逐一做摇瓶验证。谷氨酸棒杆菌在选定的无机培养基中积累了 27.5 g/L N-乙酰氨基葡萄糖，与玉米浆干粉对照的结果相近。&quot;]]">Corn steep liquor powders from different sources gave different fermentation outcomes. We compared seven brands, screened replacement formulations using response surfaces and tested them in shake flasks. Corynebacterium glutamicum produced 27.5 g/L of N-acetylglucosamine in the selected inorganic medium, comparable to the corn steep liquor control.</p>
-<a href="https://doi.org/10.13995/j.cnki.11-1802/ts.042082" class="project-link" target="_blank" rel="noopener noreferrer" data-alt="[[0,&quot;阅读论文&quot;]]">Read the paper</a>
-</article><article id="plant-design">
-<figure class="project-plate drawing-plate"><a href="assets/casebook/workshop-plan.webp" class="plate-open plate-thumb" aria-label="Enlarge Workshop floor plans" data-title="Workshop floor plans" data-description="Detail from the undergraduate design. The first two floor plans show vessel positions, structural grids and equipment spacing." data-alt="[[&quot;aria-label&quot;,&quot;放大查看车间平面&quot;],[&quot;data-title&quot;,&quot;车间平面&quot;],[&quot;data-description&quot;,&quot;本科设计图纸节选。一层与二层平面标出罐体位置、柱网及设备间距。&quot;]]"><img src="assets/casebook/workshop-plan-small.webp" srcset="assets/casebook/workshop-plan-small.webp 680w, assets/casebook/workshop-plan.webp 1890w" sizes="(max-width:800px) 92vw, 44vw" width="680" height="296" loading="lazy" decoding="async" alt="Detail from the undergraduate design. The first two floor plans show vessel positions, structural grids and equipment spacing." data-alt="[[&quot;alt&quot;,&quot;本科设计图纸节选。一层与二层平面标出罐体位置、柱网及设备间距。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a><figcaption><span data-alt="[[0,&quot;生产车间 · 平面图节选&quot;]]">Production workshop · Floor plan detail</span><a href="assets/casebook/fermentation-process.webp" class="plate-open plate-secondary" aria-label="Enlarge Fermentation process flowsheet" data-title="Fermentation process flowsheet" data-description="Detail from the undergraduate design. Process lines connect seed cultivation, fermentation and downstream separation equipment." data-alt="[[&quot;aria-label&quot;,&quot;放大查看发酵工艺流程&quot;],[&quot;data-title&quot;,&quot;发酵工艺流程&quot;],[&quot;data-description&quot;,&quot;本科设计图纸节选。管线连接种子培养、发酵和下游分离设备。&quot;]]"><img src="assets/casebook/fermentation-process-small.webp" loading="lazy" decoding="async" width="56" height="34" alt=""><span data-alt="[[0,&quot;发酵工艺流程&quot;]]">Fermentation process flowsheet</span><span aria-hidden="true"> ↗</span></a></figcaption></figure>
-<p class="project-kind" data-alt="[[0,&quot;本科毕业设计 · 齐鲁工业大学&quot;]]">Undergraduate design · Qilu University of Technology</p>
-<h3 data-alt="[[0,&quot;把发酵流程放进一座工厂&quot;]]">Laying out a fermentation plant</h3>
-<p class="project-prose" data-alt="[[0,&quot;以年产 500 吨 β-1,3-葡聚糖为设计目标，我把种子培养、发酵、分离和干燥串成一张工艺流程图，再把设备落到各层车间平面。两张图可以对照阅读：一张看物料怎样流动，另一张看罐体和设备实际安排在哪里。&quot;]]">For a design target of 500 tonnes of β-1,3-glucan per year, I connected seed cultivation, fermentation, separation and drying in a process flowsheet, then laid the equipment out across workshop floors. The flowsheet follows the material while the plans locate the vessels and equipment.</p>
-</article></div></section>
+  <div class="casebook-heading">
+   <h2 id="casebook-title" data-alt="[[0,&quot;科研作品与案例&quot;]]">Research casebook</h2>
+   <div>
+    <div class="project-prose" data-alt="[[0,&quot;计算合作、发酵研究和工程设计中的原始图表。&quot;]]">Original figures from computational collaborations, fermentation research and process design.</div>
+    <div class="case-jumps">
+     <a href="#structure-studies" data-alt="[[0,&quot;结构图选&quot;]]">Structure gallery</a>
+     <a href="#glycosidase" data-alt="[[0,&quot;糖苷酶与甲壳素&quot;]]">Glycosidase and chitin</a>
+     <a href="#study-library" data-alt="[[0,&quot;更多计算案例&quot;]]">More computational work</a>
+     <a href="#medium-design" data-alt="[[0,&quot;发酵研究&quot;]]">Fermentation</a>
+     <a href="#plant-design" data-alt="[[0,&quot;工程设计&quot;]]">Process design</a>
+    </div>
+   </div>
+  </div>
+  <div class="structure-studies" id="structure-studies">
+   <h3 class="gallery-heading" data-alt="[[0,&quot;结构图选&quot;]]">Structure gallery</h3>
+   <div class="structure-grid">
+    <article class="case-study" id="assembly-interface">
+     <figure class="project-plate result-plate">
+      <a class="plate-open plate-thumb" href="assets/casebook/assembly.webp" aria-label="Enlarge Six-chain assembly" data-title="Six-chain assembly" data-description="Distinct colours mark the six protein chains in this model. The companion detail shows the ligand pocket between neighbouring subunits." data-alt="[[&quot;aria-label&quot;,&quot;放大查看六链复合物全景&quot;],[&quot;data-title&quot;,&quot;六链复合物全景&quot;],[&quot;data-description&quot;,&quot;同一模型的六条蛋白链用不同颜色区分。局部图放大相邻亚基之间的配体口袋。&quot;]]"><img src="assets/casebook/assembly-small.webp" srcset="assets/casebook/assembly-small.webp 519w, assets/casebook/assembly.webp 1165w" sizes="(max-width:800px) 92vw, 42vw" width="519" height="490" alt="Distinct colours mark the six protein chains in this model. The companion detail shows the ligand pocket between neighbouring subunits." loading="lazy" decoding="async" data-alt="[[&quot;alt&quot;,&quot;同一模型的六条蛋白链用不同颜色区分。局部图放大相邻亚基之间的配体口袋。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a>
+      <figcaption><span data-alt="[[0,&quot;六条蛋白链 · 整体视图&quot;]]">Six protein chains · Assembly view</span>
+       <a class="plate-open plate-secondary" href="assets/casebook/interface.webp" aria-label="Enlarge Pocket at the subunit interface" data-title="Pocket at the subunit interface" data-description="Sticks show the ligand and neighbouring groups. In the docked pose, heavy atoms from two different protein chains lie within 3 Å of the ligand." data-alt="[[&quot;aria-label&quot;,&quot;放大查看放大亚基界面&quot;],[&quot;data-title&quot;,&quot;放大亚基界面&quot;],[&quot;data-description&quot;,&quot;棒状模型标出配体与周围基团。该对接构象中，有两条不同蛋白链的重原子距离配体不足 3 Å。&quot;]]"><img src="assets/casebook/interface-small.webp" loading="lazy" decoding="async" width="40" height="25" alt=""><span data-alt="[[0,&quot;放大亚基界面&quot;]]">Pocket at the subunit interface</span><span aria-hidden="true"> ↗</span></a>
+      </figcaption>
+     </figure>
+     <div class="study-copy">
+      <p class="project-kind" data-alt="[[0,&quot;多聚体 · 界面识别&quot;]]">Protein assemblies · Interface mapping</p>
+      <h3 data-alt="[[0,&quot;口袋位于两条链之间&quot;]]">A pocket between two chains</h3>
+      <p class="project-prose" data-alt="[[0,&quot;六链复合物的全景给出口袋在装配体中的位置。切到界面近景，可以看到同一个配体如何同时接近两个亚基。&quot;]]">The wide view places the pocket within the six-chain assembly. The close-up shows how the same docked ligand approaches two neighbouring subunits.</p>
+     </div>
+    </article>
+    <article class="case-study" id="aromatic-pocket">
+     <figure class="project-plate result-plate">
+      <a class="plate-open plate-thumb" href="assets/casebook/aromatic-pocket.webp" aria-label="Enlarge A candidate pose for prephenate" data-title="A candidate pose for prephenate" data-description="Green sticks show prephenate, surrounded by the side chains of the pocket. This is a pose from induced-fit docking to a chorismate mutase domain." data-alt="[[&quot;aria-label&quot;,&quot;放大查看预苯酸的候选结合姿势&quot;],[&quot;data-title&quot;,&quot;预苯酸的候选结合姿势&quot;],[&quot;data-description&quot;,&quot;绿色棒状模型表示预苯酸，周围的侧链勾出口袋的形状。原图来自分支酸变位酶结构域的诱导契合对接分析。&quot;]]"><img src="assets/casebook/aromatic-pocket-small.webp" srcset="assets/casebook/aromatic-pocket-small.webp 620w, assets/casebook/aromatic-pocket.webp 1220w" sizes="(max-width:800px) 92vw, 42vw" width="620" height="460" alt="Green sticks show prephenate, surrounded by the side chains of the pocket. This is a pose from induced-fit docking to a chorismate mutase domain." loading="lazy" decoding="async" data-alt="[[&quot;alt&quot;,&quot;绿色棒状模型表示预苯酸，周围的侧链勾出口袋的形状。原图来自分支酸变位酶结构域的诱导契合对接分析。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a>
+      <figcaption><span data-alt="[[0,&quot;预苯酸 · 口袋近景&quot;]]">Prephenate · Pocket detail</span>
+       <a class="plate-open plate-secondary" href="assets/casebook/aromatic-fold.webp" aria-label="Enlarge Full assembly" data-title="Full assembly" data-description="A wider view of the same model. The domain shown in close-up sits above the central part of the assembly." data-alt="[[&quot;aria-label&quot;,&quot;放大查看查看完整模型&quot;],[&quot;data-title&quot;,&quot;查看完整模型&quot;],[&quot;data-description&quot;,&quot;同一对接模型的整体视图，近景中的结构域位于中央蛋白结构上方。&quot;]]"><img src="assets/casebook/aromatic-fold-small.webp" loading="lazy" decoding="async" width="40" height="25" alt=""><span data-alt="[[0,&quot;查看完整模型&quot;]]">Full assembly</span><span aria-hidden="true"> ↗</span></a>
+      </figcaption>
+     </figure>
+     <div class="study-copy">
+      <p class="project-kind" data-alt="[[0,&quot;芳香族代谢 · 分子对接&quot;]]">Aromatic metabolism · Molecular docking</p>
+      <h3 data-alt="[[0,&quot;预苯酸怎样嵌入口袋？&quot;]]">Where does prephenate fit?</h3>
+      <p class="project-prose" data-alt="[[0,&quot;我把诱导契合对接的一组结果做成全景与局部图。绿色的预苯酸落在分支酸变位酶结构域的凹槽中，周围的侧链围出候选结合位置。&quot;]]">I illustrated an induced-fit docking pose at two scales. The green prephenate sits in a groove of the chorismate mutase domain, with neighbouring side chains outlining the candidate site.</p>
+     </div>
+    </article>
+    <article class="case-study" id="pigment-pocket">
+     <figure class="project-plate result-plate">
+      <a class="plate-open plate-thumb" href="assets/casebook/carotenoid-pocket.webp" aria-label="Enlarge How does a carotenoid fit into the pocket?" data-title="How does a carotenoid fit into the pocket?" data-description="In this candidate docking pose, one end of beta-carotene enters the pocket and its long chain extends outside the protein. Spheres are part of the modeled representation." data-alt="[[&quot;aria-label&quot;,&quot;放大查看类胡萝卜素如何进入口袋？&quot;],[&quot;data-title&quot;,&quot;类胡萝卜素如何进入口袋？&quot;],[&quot;data-description&quot;,&quot;候选对接构象中，β-胡萝卜素的一端进入蛋白口袋，细长的另一端伸向蛋白外侧。球体为模型表示。&quot;]]"><img src="assets/casebook/carotenoid-pocket-small.webp" srcset="assets/casebook/carotenoid-pocket-small.webp 520w, assets/casebook/carotenoid-pocket.webp 1167w" sizes="(max-width:800px) 92vw, 42vw" width="520" height="490" alt="In this candidate docking pose, one end of beta-carotene enters the pocket and its long chain extends outside the protein. Spheres are part of the modeled representation." loading="lazy" decoding="async" data-alt="[[&quot;alt&quot;,&quot;候选对接构象中，β-胡萝卜素的一端进入蛋白口袋，细长的另一端伸向蛋白外侧。球体为模型表示。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a>
+      <figcaption><span data-alt="[[0,&quot;色素合成酶 · 对接近景&quot;]]">Pigment enzyme · Docking detail</span>
+       <a class="plate-open plate-secondary" href="assets/casebook/backbone-angles.webp" aria-label="Enlarge Backbone angles in a pigment-enzyme model" data-title="Backbone angles in a pigment-enzyme model" data-description="Red marks the most favoured backbone conformations. Of the 204 residues counted for this statistic, 184 lie in these regions. Glycine, proline and end residues are counted separately in the source analysis." data-alt="[[&quot;aria-label&quot;,&quot;放大查看色素合成酶模型的主链二面角&quot;],[&quot;data-title&quot;,&quot;色素合成酶模型的主链二面角&quot;],[&quot;data-description&quot;,&quot;红色为最有利的主链构象区。报告中 204 个参与该项统计的残基有 184 个位于最有利区。甘氨酸、脯氨酸及末端残基按原图规则单列。&quot;]]"><img src="assets/casebook/backbone-angles-small.webp" loading="lazy" decoding="async" width="40" height="25" alt=""><span data-alt="[[0,&quot;色素合成酶模型的主链二面角&quot;]]">Backbone angles in a pigment-enzyme model</span><span aria-hidden="true"> ↗</span></a>
+      </figcaption>
+     </figure>
+     <div class="study-copy">
+      <p class="project-kind" data-alt="[[0,&quot;色素合成 · 口袋几何&quot;]]">Pigment biosynthesis · Pocket geometry</p>
+      <h3 data-alt="[[0,&quot;长链色素只能部分进入口袋吗？&quot;]]">How much of a long pigment fits inside?</h3>
+      <p class="project-prose" data-alt="[[0,&quot;在筛选出的候选姿势中，β-胡萝卜素的一端朝向口袋，另一端伸出蛋白。配图记录了模型的几何假设，旁边的主链角度图则用于检查预测结构。&quot;]]">In the selected pose, one end of beta-carotene points into the pocket while the other extends outside. The illustration records a geometric hypothesis. The accompanying backbone-angle plot checks the predicted fold.</p>
+     </div>
+    </article>
+   </div>
+  </div>
+  <article id="fold-assessment" class="project-lead">
+   <figure class="project-plate result-plate">
+    <a class="plate-open plate-thumb" href="assets/casebook/model-agreement.webp" aria-label="Enlarge Pairwise comparisons of five models" data-title="Pairwise comparisons of five models" data-description="Left, pairwise RMSD using all Cα atoms. Right, only Cα positions with pLDDT of at least 90 in all five models. Lighter cells indicate closer agreement." data-alt="[[&quot;aria-label&quot;,&quot;放大查看五个模型的两两叠合&quot;],[&quot;data-title&quot;,&quot;五个模型的两两叠合&quot;],[&quot;data-description&quot;,&quot;左图用全链 Cα 计算 RMSD，右图仅用五个模型中 pLDDT 均达到 90 的 Cα 计算。颜色越浅，两模型越接近。&quot;]]"><img src="assets/casebook/model-agreement-small.webp" srcset="assets/casebook/model-agreement-small.webp 620w, assets/casebook/model-agreement.webp 1800w" sizes="(max-width:800px) 92vw, 42vw" width="620" height="259" alt="Left, pairwise RMSD using all Cα atoms. Right, only Cα positions with pLDDT of at least 90 in all five models. Lighter cells indicate closer agreement." loading="lazy" decoding="async" data-alt="[[&quot;alt&quot;,&quot;左图用全链 Cα 计算 RMSD，右图仅用五个模型中 pLDDT 均达到 90 的 Cα 计算。颜色越浅，两模型越接近。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a>
+    <figcaption><span data-alt="[[0,&quot;同一序列的五个预测模型&quot;]]">Five predictions for one sequence</span>
+     <a class="plate-open plate-secondary" href="assets/casebook/alg17c.webp" aria-label="Enlarge Reference structure · Alg17c" data-title="Reference structure · Alg17c" data-description="Chain A of public crystal structure 4NEI. Helices are teal and beta sheets are ochre." data-structure="" data-alt="[[&quot;aria-label&quot;,&quot;放大查看参考结构 · Alg17c&quot;],[&quot;data-title&quot;,&quot;参考结构 · Alg17c&quot;],[&quot;data-description&quot;,&quot;公开晶体结构 4NEI 的 A 链。青绿色为 α 螺旋，赭色为 β 折叠。&quot;]]"><img src="assets/casebook/alg17c-small.webp" loading="lazy" decoding="async" width="40" height="25" alt=""><span data-alt="[[0,&quot;参考结构 · Alg17c&quot;]]">Reference structure · Alg17c</span><span aria-hidden="true"> ↗</span></a>
+    </figcaption>
+   </figure>
+   <div class="project-text">
+    <p class="project-kind" data-alt="[[0,&quot;计算合作 · 结构评估&quot;]]">Computational collaboration · Structure assessment</p>
+    <h3 data-alt="[[0,&quot;同一条序列，五个模型有多一致？&quot;]]">How closely do five models of one sequence agree?</h3>
+    <p class="project-prose" data-alt="[[0,&quot;我把同一条多糖裂解酶序列的五个预测模型两两叠合。全链 Cα 的十组比较中，最大的 RMSD 为 0.44 Å。只比较五个模型共同的高置信位点，最大的 RMSD 为 0.38 Å。&quot;]]">I superposed five predictions for the same polysaccharide lyase sequence. The largest pairwise Cα RMSD was 0.44 Å across the full chain and 0.38 Å when restricted to positions with high confidence in all five predictions.</p>
+    <p class="project-prose" data-alt="[[0,&quot;这张矩阵衡量的是预测之间的一致性。我另用公开晶体结构 Alg17c 对照结构域的排布。&quot;]]">The matrices measure agreement among predictions. I also compared the domain arrangement with Alg17c, a public crystal structure.</p>
+    <a class="project-link" target="_blank" rel="noopener noreferrer" href="https://www.rcsb.org/structure/4NEI" data-alt="[[0,&quot;查看参考晶体结构&quot;]]">View the reference crystal structure</a>
+   </div>
+  </article>
+  <div class="project-pair featured-studies">
+   <article class="case-study" id="glycosidase">
+    <figure class="project-plate result-plate">
+     <a class="plate-open plate-thumb" href="assets/casebook/acceptor-distance.webp" aria-label="Enlarge Distance from sugar to pocket" data-title="Distance from sugar to pocket" data-description="Blue is the reference and red is the variant. Dashed lines track the acceptor and solid lines the donor. The vertical axis gives the minimum sugar–pocket distance, smoothed over 100 frames." data-alt="[[&quot;aria-label&quot;,&quot;放大查看糖与结合口袋的距离&quot;],[&quot;data-title&quot;,&quot;糖与结合口袋的距离&quot;],[&quot;data-description&quot;,&quot;蓝色为参照组，红色为变体。虚线为受体糖，实线为供体。纵轴是糖与共同口袋之间的最小距离，曲线为 100 帧移动平均。&quot;]]"><img src="assets/casebook/acceptor-distance-small.webp" srcset="assets/casebook/acceptor-distance-small.webp 620w, assets/casebook/acceptor-distance.webp 1398w" sizes="(max-width:800px) 92vw, 42vw" width="620" height="394" alt="Blue is the reference and red is the variant. Dashed lines track the acceptor and solid lines the donor. The vertical axis gives the minimum sugar–pocket distance, smoothed over 100 frames." loading="lazy" decoding="async" data-alt="[[&quot;alt&quot;,&quot;蓝色为参照组，红色为变体。虚线为受体糖，实线为供体。纵轴是糖与共同口袋之间的最小距离，曲线为 100 帧移动平均。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a>
+     <figcaption><span data-alt="[[0,&quot;转糖苷化 · 口袋距离轨迹&quot;]]">Transglycosylation · Pocket distance</span>
+      <a class="plate-open plate-secondary" href="assets/casebook/hydrolysis-geometry.webp" aria-label="Enlarge Hydrolysis · Reaction geometry" data-title="Hydrolysis · Reaction geometry" data-description="The hydrolysis branch uses a different variant. Each point pairs a distance and an angle from a single frame. The two groups overlap substantially." data-alt="[[&quot;aria-label&quot;,&quot;放大查看水解分支 · 反应几何&quot;],[&quot;data-title&quot;,&quot;水解分支 · 反应几何&quot;],[&quot;data-description&quot;,&quot;水解分支使用另一种变体。每个点是一帧中的原子间距和夹角，两组采样区域大幅重叠。&quot;]]"><img src="assets/casebook/hydrolysis-geometry-small.webp" loading="lazy" decoding="async" width="40" height="25" alt=""><span data-alt="[[0,&quot;水解分支 · 反应几何&quot;]]">Hydrolysis · Reaction geometry</span><span aria-hidden="true"> ↗</span></a>
+     </figcaption>
+    </figure>
+    <div class="study-copy">
+     <p class="project-kind" data-alt="[[0,&quot;计算合作 · 糖苷酶&quot;]]">Computational collaboration · Glycosidases</p>
+     <h3 data-alt="[[0,&quot;受体糖能在口袋里停留多久？&quot;]]">How long does the acceptor sugar stay in the pocket?</h3>
+     <p class="project-prose" data-alt="[[0,&quot;在转糖苷化模拟中，参照组的受体糖很快远离口袋，变体中的受体糖在多数时间里仍然靠近口袋。水解分支则比较了另一种变体，两组的反应距离与角度分布大幅重叠。两张图分别展示了这两种结果。&quot;]]">In the transfer reaction simulations, the acceptor left the reference pocket early and stayed near the variant pocket for much of the trajectory. A different variant was tested for hydrolysis. There the distance and angle distributions overlapped substantially. The two figures show the contrast.</p>
+    </div>
+   </article>
+   <article class="case-study" id="chitin">
+    <figure class="project-plate result-plate">
+     <a class="plate-open plate-thumb" href="assets/casebook/chitin-distance.webp" aria-label="Enlarge Copper-site distance from chitin" data-title="Copper-site distance from chitin" data-description="The same reference trajectory is shown twice. A follows the nearest sugar H1 in each frame. B follows the sugar H1 selected at the start. The axes show simulation time and Cu–H1 distance in ångströms." data-alt="[[&quot;aria-label&quot;,&quot;放大查看铜位点与甲壳素晶面的距离&quot;],[&quot;data-title&quot;,&quot;铜位点与甲壳素晶面的距离&quot;],[&quot;data-description&quot;,&quot;同一条参照组轨迹。A 每帧重新选择最近的糖 H1。B 固定追踪起始时选定的糖 H1。横轴为模拟时间，纵轴为 Cu–H1 距离（Å）。&quot;]]"><img src="assets/casebook/chitin-distance-small.webp" srcset="assets/casebook/chitin-distance-small.webp 620w, assets/casebook/chitin-distance.webp 1800w" sizes="(max-width:800px) 92vw, 42vw" width="620" height="310" alt="The same reference trajectory is shown twice. A follows the nearest sugar H1 in each frame. B follows the sugar H1 selected at the start. The axes show simulation time and Cu–H1 distance in ångströms." loading="lazy" decoding="async" data-alt="[[&quot;alt&quot;,&quot;同一条参照组轨迹。A 每帧重新选择最近的糖 H1。B 固定追踪起始时选定的糖 H1。横轴为模拟时间，纵轴为 Cu–H1 距离（Å）。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a>
+     <figcaption><span data-alt="[[0,&quot;甲壳素界面 · 两种距离定义&quot;]]">Chitin interface · Two distance definitions</span>
+     </figcaption>
+    </figure>
+    <div class="study-copy">
+     <p class="project-kind" data-alt="[[0,&quot;计算合作 · 固体界面&quot;]]">Computational collaboration · Solid interfaces</p>
+     <h3 data-alt="[[0,&quot;铜位点会一直贴近甲壳素晶面吗？&quot;]]">Does the copper site stay close to chitin?</h3>
+     <p class="project-prose" data-alt="[[0,&quot;我用两种方式追踪同一条轨迹，分别是每帧寻找最近的糖，或始终跟踪最初选定的糖。两条曲线都从个位数埃升到 30 Å 以上。这说明在这条轨迹中，远离晶面的现象在两种测量方式下都出现了。&quot;]]">I tracked the same trajectory in two ways, following either the nearest sugar in each frame or the sugar selected at the start. Both distances rose from single-digit ångströms to above 30 Å. The copper site moved away from the surface under both definitions.</p>
+    </div>
+   </article>
+  </div>
+  <div class="study-library" id="study-library">
+   <article class="case-study" id="salt-contacts">
+    <figure class="project-plate result-plate">
+     <a class="plate-open plate-thumb" href="assets/casebook/salt-contacts.webp" aria-label="Enlarge Sugar contacts with and without added salt" data-title="Sugar contacts with and without added salt" data-description="Original panels a and b. Teal denotes no added NaCl, purple 600 mM NaCl. The fraction of initial contact residues still within 5 Å is shown over time, with a moving average in bold." data-alt="[[&quot;aria-label&quot;,&quot;放大查看加盐前后的糖接触保留率&quot;],[&quot;data-title&quot;,&quot;加盐前后的糖接触保留率&quot;],[&quot;data-description&quot;,&quot;原图 a、b。青色为无额外 NaCl，紫色为加 600 mM NaCl。纵轴表示仍在 5 Å 内的初始接触残基比例，粗线为滑动平均。&quot;]]"><img src="assets/casebook/salt-contacts-small.webp" srcset="assets/casebook/salt-contacts-small.webp 620w, assets/casebook/salt-contacts.webp 1800w" sizes="(max-width:800px) 92vw, 42vw" width="620" height="226" alt="Original panels a and b. Teal denotes no added NaCl, purple 600 mM NaCl. The fraction of initial contact residues still within 5 Å is shown over time, with a moving average in bold." loading="lazy" decoding="async" data-alt="[[&quot;alt&quot;,&quot;原图 a、b。青色为无额外 NaCl，紫色为加 600 mM NaCl。纵轴表示仍在 5 Å 内的初始接触残基比例，粗线为滑动平均。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a>
+     <figcaption><span data-alt="[[0,&quot;六糖与四糖 · 初始接触保留率&quot;]]">Hexasaccharide and tetrasaccharide · Initial contacts retained</span>
+     </figcaption>
+    </figure>
+    <div class="study-copy">
+     <p class="project-kind" data-alt="[[0,&quot;分子动力学 · 盐环境&quot;]]">Molecular dynamics · Salt conditions</p>
+     <h3 data-alt="[[0,&quot;加盐后，哪些糖还能保留初始接触？&quot;]]">Which sugars retain their initial contacts in salt?</h3>
+     <p class="project-prose" data-alt="[[0,&quot;六糖在加盐轨迹的后半程保留了约一半初始接触，无额外盐时约为六分之一。四糖的两条曲线更接近。每个条件各一条 100 ns 轨迹，图中比较的是这些轨迹的接触保留率。&quot;]]">In the second half of the hexasaccharide run, about half of the initial contacts remained with added salt, compared with about one sixth without it. The tetrasaccharide traces were closer. Each condition is represented by one 100 ns simulation.</p>
+    </div>
+   </article>
+   <article class="case-study" id="sugar-shape">
+    <figure class="project-plate result-plate">
+     <a class="plate-open plate-thumb" href="assets/casebook/sugar-shape.webp" aria-label="Enlarge Shape change of a carrageenan tetramer" data-title="Shape change of a carrageenan tetramer" data-description="The three curves show a reference and two anonymized models. RMSD is calculated after fitting the tetramer to its own starting conformation, removing whole-molecule translation and rotation." data-alt="[[&quot;aria-label&quot;,&quot;放大查看卡拉胶四糖的形状变化&quot;],[&quot;data-title&quot;,&quot;卡拉胶四糖的形状变化&quot;],[&quot;data-description&quot;,&quot;三条曲线分别对应参照组与两个匿名模型。四糖对自身起始构象叠合后计算 RMSD，整条糖链的平移和转动已从比较中去除。&quot;]]"><img src="assets/casebook/sugar-shape-small.webp" srcset="assets/casebook/sugar-shape-small.webp 620w, assets/casebook/sugar-shape.webp 1488w" sizes="(max-width:800px) 92vw, 42vw" width="620" height="458" alt="The three curves show a reference and two anonymized models. RMSD is calculated after fitting the tetramer to its own starting conformation, removing whole-molecule translation and rotation." loading="lazy" decoding="async" data-alt="[[&quot;alt&quot;,&quot;三条曲线分别对应参照组与两个匿名模型。四糖对自身起始构象叠合后计算 RMSD，整条糖链的平移和转动已从比较中去除。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a>
+     <figcaption><span data-alt="[[0,&quot;糖链自身叠合 · 形状 RMSD&quot;]]">Sugar self-alignment · Shape RMSD</span>
+     </figcaption>
+    </figure>
+    <div class="study-copy">
+     <p class="project-kind" data-alt="[[0,&quot;计算合作 · 糖链构象&quot;]]">Computational collaboration · Glycan conformation</p>
+     <h3 data-alt="[[0,&quot;四糖本身有没有变形？&quot;]]">Did the tetramer itself change shape?</h3>
+     <p class="project-prose" data-alt="[[0,&quot;在卡拉胶酶的三条轨迹中，我先把四糖对齐到自身起始构象，再测量形状偏差。绿色组在后半程保持较低的偏差，橙色组则上升并保持在约 3.5 Å。&quot;]]">For three carrageenase trajectories, I aligned the tetramer to its own starting conformation before measuring shape change. The green trace stayed low in the second half, while the orange trace rose and remained near 3.5 Å.</p>
+    </div>
+   </article>
+   <article class="case-study" id="backbone-drift">
+    <figure class="project-plate result-plate">
+     <a class="plate-open plate-thumb" href="assets/casebook/backbone-drift.webp" aria-label="Enlarge How far did the protein backbone drift?" data-title="How far did the protein backbone drift?" data-description="Black is the reference and red the variant. Backbone RMSD from the starting structure is plotted in ångströms against simulation time in nanoseconds." data-alt="[[&quot;aria-label&quot;,&quot;放大查看蛋白骨架在轨迹中偏移了多少？&quot;],[&quot;data-title&quot;,&quot;蛋白骨架在轨迹中偏移了多少？&quot;],[&quot;data-description&quot;,&quot;黑色为参照组，红色为变体。纵轴是相对起始结构的骨架 RMSD（Å），横轴为模拟时间（ns）。&quot;]]"><img src="assets/casebook/backbone-drift-small.webp" srcset="assets/casebook/backbone-drift-small.webp 620w, assets/casebook/backbone-drift.webp 1783w" sizes="(max-width:800px) 92vw, 42vw" width="620" height="383" alt="Black is the reference and red the variant. Backbone RMSD from the starting structure is plotted in ångströms against simulation time in nanoseconds." loading="lazy" decoding="async" data-alt="[[&quot;alt&quot;,&quot;黑色为参照组，红色为变体。纵轴是相对起始结构的骨架 RMSD（Å），横轴为模拟时间（ns）。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a>
+     <figcaption><span data-alt="[[0,&quot;参照组与变体 · 骨架 RMSD&quot;]]">Reference and variant · Backbone RMSD</span>
+     </figcaption>
+    </figure>
+    <div class="study-copy">
+     <p class="project-kind" data-alt="[[0,&quot;结构动力学 · 骨架稳定性&quot;]]">Structural dynamics · Backbone drift</p>
+     <h3 data-alt="[[0,&quot;变体的骨架偏离起点多少？&quot;]]">How far does the variant move from its starting fold?</h3>
+     <p class="project-prose" data-alt="[[0,&quot;在这对 100 ns 的模拟中，参照组的骨架 RMSD 在后半程继续升高，变体大部分时间保持在 2–3 Å。这个指标描述骨架相对起点的偏移。结合强弱需要单独测量。&quot;]]">In this pair of 100 ns simulations, the reference backbone continued to drift in the second half. The variant stayed near 2–3 Å for most of the run. This measures displacement from the starting fold. Binding strength is a separate measurement.</p>
+    </div>
+   </article>
+  </div>
+  <div class="project-pair">
+   <article id="medium-design">
+    <figure class="project-plate paper-plate">
+     <a href="assets/casebook/medium-response.webp" class="plate-open plate-thumb" aria-label="Enlarge Response surfaces and fermentation tests" data-title="Response surfaces and fermentation tests" data-description="Authors’ Figure 5. Medium response surfaces at left and shake-flask measurements for the control and five candidate formulations at right." data-alt="[[&quot;aria-label&quot;,&quot;放大查看响应面与发酵验证&quot;],[&quot;data-title&quot;,&quot;响应面与发酵验证&quot;],[&quot;data-description&quot;,&quot;论文作者原图 5。左侧为培养基响应面，右侧比较对照与五个候选配方的摇瓶发酵结果。&quot;]]"><img src="assets/casebook/medium-response-small.webp" srcset="assets/casebook/medium-response-small.webp 680w, assets/casebook/medium-response.webp 2150w" sizes="(max-width:800px) 92vw, 44vw" width="680" height="288" loading="lazy" decoding="async" alt="Authors’ Figure 5. Medium response surfaces at left and shake-flask measurements for the control and five candidate formulations at right." data-alt="[[&quot;alt&quot;,&quot;论文作者原图 5。左侧为培养基响应面，右侧比较对照与五个候选配方的摇瓶发酵结果。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a>
+     <figcaption><span data-alt="[[0,&quot;培养基优化 · 论文图 5&quot;]]">Medium optimization · Figure 5</span>
+      <a href="assets/casebook/medium-comparison.webp" class="plate-open plate-secondary" aria-label="Enlarge Comparing corn steep liquor powders" data-title="Comparing corn steep liquor powders" data-description="Authors’ Figure 3. Commercial corn steep liquor powders are compared at left and different replacement fractions at right." data-alt="[[&quot;aria-label&quot;,&quot;放大查看玉米浆干粉的比较&quot;],[&quot;data-title&quot;,&quot;玉米浆干粉的比较&quot;],[&quot;data-description&quot;,&quot;论文作者原图 3。左侧比较不同品牌的玉米浆干粉，右侧比较不同比例的替换条件。&quot;]]"><img src="assets/casebook/medium-comparison-small.webp" loading="lazy" decoding="async" width="56" height="34" alt=""><span data-alt="[[0,&quot;玉米浆干粉的比较&quot;]]">Comparing corn steep liquor powders</span><span aria-hidden="true"> ↗</span></a>
+     </figcaption>
+    </figure>
+    <p class="project-kind" data-alt="[[0,&quot;第一作者研究 · 江南大学&quot;]]">First-author research · Jiangnan University</p>
+    <h3 data-alt="[[0,&quot;用无机培养基替代玉米浆干粉&quot;]]">Replacing corn steep liquor in GlcNAc fermentation</h3>
+    <p class="project-prose" data-alt="[[0,&quot;玉米浆干粉的来源会影响发酵结果。我们比较了七个品牌，再用响应面筛选替代配方，并逐一做摇瓶验证。谷氨酸棒杆菌在选定的无机培养基中积累了 27.5 g/L N-乙酰氨基葡萄糖，与玉米浆干粉对照的结果相近。&quot;]]">Corn steep liquor powders from different sources gave different fermentation outcomes. We compared seven brands, screened replacement formulations using response surfaces and tested them in shake flasks. Corynebacterium glutamicum produced 27.5 g/L of N-acetylglucosamine in the selected inorganic medium, comparable to the corn steep liquor control.</p>
+    <a href="https://doi.org/10.13995/j.cnki.11-1802/ts.042082" class="project-link" target="_blank" rel="noopener noreferrer" data-alt="[[0,&quot;阅读论文&quot;]]">Read the paper</a>
+   </article>
+   <article class="case-study" id="bioreactor">
+    <figure class="project-plate result-plate">
+     <a class="plate-open plate-thumb" href="assets/casebook/bioreactor.webp" aria-label="Enlarge Product accumulation in a 50 L bioreactor" data-title="Product accumulation in a 50 L bioreactor" data-description="Authors’ Figure 6C. Open red circles show GlcNAc alongside optical density, dissolved oxygen and glucose. The left and right axes give the corresponding units." data-alt="[[&quot;aria-label&quot;,&quot;放大查看50 L 发酵罐中的产物积累&quot;],[&quot;data-title&quot;,&quot;50 L 发酵罐中的产物积累&quot;],[&quot;data-description&quot;,&quot;图 6C 作者原图节选。红色空心圆表示 GlcNAc，同时记录了菌体光密度、溶解氧和葡萄糖。各曲线对应的单位见左右坐标轴。&quot;]]"><img src="assets/casebook/bioreactor-small.webp" srcset="assets/casebook/bioreactor-small.webp 620w, assets/casebook/bioreactor.webp 1107w" sizes="(max-width:800px) 92vw, 42vw" width="620" height="385" alt="Authors’ Figure 6C. Open red circles show GlcNAc alongside optical density, dissolved oxygen and glucose. The left and right axes give the corresponding units." loading="lazy" decoding="async" data-alt="[[&quot;alt&quot;,&quot;图 6C 作者原图节选。红色空心圆表示 GlcNAc，同时记录了菌体光密度、溶解氧和葡萄糖。各曲线对应的单位见左右坐标轴。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a>
+     <figcaption><span data-alt="[[0,&quot;第一作者论文 · 图 6C&quot;]]">First-author paper · Figure 6C</span>
+     </figcaption>
+    </figure>
+    <div class="study-copy">
+     <p class="project-kind" data-alt="[[0,&quot;第一作者研究 · 发酵放大&quot;]]">First-author research · Bioreactor fermentation</p>
+     <h3 data-alt="[[0,&quot;50 L 发酵罐里，产物何时开始积累？&quot;]]">When does product accumulate in a 50 L bioreactor?</h3>
+     <p class="project-prose" data-alt="[[0,&quot;在谷氨酸棒杆菌的发酵实验中，我们同步记录了菌体光密度、溶解氧、葡萄糖和 GlcNAc。菌体光密度进入平台期后，产物浓度仍继续上升，最终达到 141.2 g/L。&quot;]]">We recorded optical density, dissolved oxygen, glucose and GlcNAc over the course of a Corynebacterium glutamicum fermentation. Product continued to accumulate after optical density levelled off, reaching 141.2 g/L.</p>
+     <a class="project-link" rel="noopener noreferrer" target="_blank" href="https://doi.org/10.1007/s43393-025-00398-5" data-alt="[[0,&quot;阅读论文&quot;]]">Read the paper</a>
+    </div>
+   </article>
+  </div>
+  <div class="plant-feature">
+   <article id="plant-design">
+    <figure class="project-plate drawing-plate">
+     <a href="assets/casebook/workshop-plan.webp" class="plate-open plate-thumb" aria-label="Enlarge Workshop floor plans" data-title="Workshop floor plans" data-description="Detail from the undergraduate design. The first two floor plans show vessel positions, structural grids and equipment spacing." data-alt="[[&quot;aria-label&quot;,&quot;放大查看车间平面&quot;],[&quot;data-title&quot;,&quot;车间平面&quot;],[&quot;data-description&quot;,&quot;本科设计图纸节选。一层与二层平面标出罐体位置、柱网及设备间距。&quot;]]"><img src="assets/casebook/workshop-plan-small.webp" srcset="assets/casebook/workshop-plan-small.webp 680w, assets/casebook/workshop-plan.webp 1890w" sizes="(max-width:800px) 92vw, 44vw" width="680" height="296" loading="lazy" decoding="async" alt="Detail from the undergraduate design. The first two floor plans show vessel positions, structural grids and equipment spacing." data-alt="[[&quot;alt&quot;,&quot;本科设计图纸节选。一层与二层平面标出罐体位置、柱网及设备间距。&quot;]]"><span class="plate-expand" aria-hidden="true"><svg class="ic"><use href="#i-expand"/></svg></span></a>
+     <figcaption><span data-alt="[[0,&quot;生产车间 · 平面图节选&quot;]]">Production workshop · Floor plan detail</span>
+      <a href="assets/casebook/fermentation-process.webp" class="plate-open plate-secondary" aria-label="Enlarge Fermentation process flowsheet" data-title="Fermentation process flowsheet" data-description="Detail from the undergraduate design. Process lines connect seed cultivation, fermentation and downstream separation equipment." data-alt="[[&quot;aria-label&quot;,&quot;放大查看发酵工艺流程&quot;],[&quot;data-title&quot;,&quot;发酵工艺流程&quot;],[&quot;data-description&quot;,&quot;本科设计图纸节选。管线连接种子培养、发酵和下游分离设备。&quot;]]"><img src="assets/casebook/fermentation-process-small.webp" loading="lazy" decoding="async" width="56" height="34" alt=""><span data-alt="[[0,&quot;发酵工艺流程&quot;]]">Fermentation process flowsheet</span><span aria-hidden="true"> ↗</span></a>
+     </figcaption>
+    </figure>
+    <div class="plant-copy">
+     <p class="project-kind" data-alt="[[0,&quot;本科毕业设计 · 齐鲁工业大学&quot;]]">Undergraduate design · Qilu University of Technology</p>
+     <h3 data-alt="[[0,&quot;把发酵流程放进一座工厂&quot;]]">Laying out a fermentation plant</h3>
+     <p class="project-prose" data-alt="[[0,&quot;以年产 500 吨 β-1,3-葡聚糖为设计目标，我把种子培养、发酵、分离和干燥串成一张工艺流程图，再把设备落到各层车间平面。两张图可以对照阅读：一张看物料怎样流动，另一张看罐体和设备实际安排在哪里。&quot;]]">For a design target of 500 tonnes of β-1,3-glucan per year, I connected seed cultivation, fermentation, separation and drying in a process flowsheet, then laid the equipment out across workshop floors. The flowsheet follows the material while the plans locate the vessels and equipment.</p>
+    </div>
+   </article>
+  </div>
+ </section>
 <section id="research" class="section split" aria-labelledby="res-label">
  <div class="left">
   <div class="section-mark" aria-hidden="true">02</div><h2 data-alt="[[0,&quot;研究方向&quot;]]" id="res-label">Research</h2>
@@ -428,7 +579,7 @@
   </div>
  </div>
 </dialog>
-<dialog id="case-figure" aria-labelledby="plate-title" aria-describedby="plate-description"><div class="plate-bar"><h2 id="plate-title"></h2><button type="button" class="plate-close" autofocus data-alt="[[0,&quot;关闭&quot;]]">Close</button></div><div class="plate-viewport"><img id="plate-image" alt=""></div><div class="plate-bottom"><p id="plate-description"></p><a class="project-link" id="plate-file" target="_blank" rel="noopener" data-alt="[[0,&quot;查看原尺寸&quot;]]">Full-size image</a></div></dialog>
+<dialog id="case-figure" aria-labelledby="plate-title" aria-describedby="plate-description"><div class="plate-bar"><h2 id="plate-title" aria-live="polite"></h2><button type="button" class="plate-close" autofocus data-alt="[[0,&quot;关闭&quot;]]">Close</button></div><div class="plate-viewport"><img id="plate-image" alt=""></div><div class="plate-bottom"><p id="plate-description"></p><button type="button" class="plate-companion" hidden></button><a class="project-link" id="plate-file" target="_blank" rel="noopener" data-alt="[[0,&quot;查看原尺寸&quot;]]">Full-size image</a></div></dialog>
 <dialog id="reference" aria-labelledby="ref-title">
  <button data-alt="[[&quot;aria-label&quot;,&quot;关闭&quot;]]" data-close autofocus aria-label="Close"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-close"/></svg></button>
  <h2 id="ref-title">BibTeX</h2>
