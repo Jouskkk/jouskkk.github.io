@@ -153,3 +153,16 @@
   .project-pair article,.project-plate {break-inside:avoid}
   .casebook .plate-expand {display:none}
 }
+
+/* A consistent canvas for figures from different research projects. */
+.structure-grid,.study-library {grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(32px,3.5vw,62px) clamp(22px,4vw,68px)}
+.casebook .plate-thumb {aspect-ratio:1.6;background:#fff;border:1px solid var(--plate-line);border-radius:8px}
+.casebook .plate-thumb>img {padding:clamp(10px,1vw,18px)}
+.casebook .plate-expand {top:8px;bottom:auto}
+.casebook :is(.sequence-grid h4,.structure-grid h3,.study-library h3,.project-pair h3) {font-size:clamp(22px,1.72vw,34px);line-height:1.32}
+@media (max-width:800px) {
+ .structure-grid,.study-library {grid-template-columns:minmax(0,1fr);gap:38px}
+ .study-library .case-study {display:block}
+ .study-library .project-kind {margin-top:13px}
+ .casebook .plate-thumb {aspect-ratio:1.45}
+}
